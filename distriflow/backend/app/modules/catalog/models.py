@@ -34,10 +34,14 @@ class PartnerMembership(Base):
 
 class Sku(Base):
     __tablename__ = "skus"
+    __table_args__ = (
+        CheckConstraint("storage_grade BETWEEN 1 AND 5", name="ck_sku_storage_grade"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
     code: Mapped[str] = mapped_column(String, unique=True)
     name: Mapped[str] = mapped_column(String)
     base_unit: Mapped[str] = mapped_column(String)
+    storage_grade: Mapped[int | None] = mapped_column(Integer, nullable=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
 
 

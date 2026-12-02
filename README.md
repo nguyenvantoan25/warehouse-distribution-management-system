@@ -1,15 +1,22 @@
 # DistriFlow — báo cáo triển khai PostgreSQL
 
-Mã nguồn: [distriflow](./distriflow). Báo cáo nằm ngoài folder code. Cập nhật ngày 26/11/2026.
+Mã nguồn: [distriflow](./distriflow). Báo cáo nằm ngoài folder code. Cập nhật ngày 28/11/2026.
+
+**Mô hình hiện tại theo xác nhận mới của người dùng:** nhà cung cấp cấp hàng cho kho
+admin sở hữu; kho phân phối cho nhiều đại lý. Danh mục được khai báo từ phần hàng
+cung ứng, không yêu cầu tạo sản phẩm cho đại lý trước. Xem **mục 18** cho thiết kế
+mới; các mục trước mô tả lịch sử triển khai/luồng legacy và được thay thế khi có khác biệt.
 
 ## 1. Trạng thái thực tế và nguồn dữ liệu
 
 Theo lựa chọn của bạn: **PostgreSQL trống để tự nhập dữ liệu qua giao diện**, không chuyển dữ liệu demo và không dựng số liệu kinh doanh.
 
 - PostgreSQL đã chạy bằng container riêng, chỉ bind localhost cổng **55432**.
-- Phiên bản quan sát: **PostgreSQL 16.15**, schema Alembic **20261126_04**.
+- Phiên bản quan sát: **PostgreSQL 16.15**, schema Alembic **20261128_06**.
 - Chỉ chuyển **5 tài khoản và password hash hiện có** từ SQLite, giữ mật khẩu bạn đã cập nhật. Không chuyển session hoặc phạm vi kho/đối tác demo.
-- Tất cả bảng nghiệp vụ đang trống: kho, tổ chức, SKU, vị trí, cung ứng, tồn, nhập, xuất, nhiệm vụ, kiện và biên nhận đều **0 bản ghi** tại thời điểm kiểm tra.
+- Ảnh chụp kiểm tra 28/11/2026: 5 tài khoản, 1 tổ chức đối tác, 1 membership; kho,
+  SKU, vị trí, cung ứng, tồn, nhập, xuất, nhiệm vụ, kiện và biên nhận vẫn **0 bản ghi**.
+  Không tạo dữ liệu kinh doanh để minh họa; xem timestamp và số đếm đầy đủ bên dưới.
 - SQLite cũ và các backup vẫn giữ nguyên; chưa xóa hoặc sửa dữ liệu nghiệp vụ cũ.
 - Dashboard đọc database; không có dữ liệu thì hiển thị 0/trống. KPI là toàn bộ phiếu trong kho; biểu đồ là 30 ngày gần nhất. Giao diện ghi rõ nguồn database và thời điểm tải.
 
@@ -227,7 +234,7 @@ Test không dùng database nghiệp vụ để ghi chứng từ. Kiểm thử li
 
 ## 6. Các bảng PostgreSQL và ERD đã đối chiếu
 
-Đối chiếu trực tiếp ngày **26/11/2026** trên schema `public`: **30 bảng vật lý**, **153 cột**, **40 FOREIGN KEY**. Trong đó có 29 bảng ứng dụng (bao gồm bảng hạ tầng/legacy) và 1 bảng `alembic_version`. Migration `20261126_04` đang ở `head`; Alembic check không phát hiện lệch model/schema. Không chèn dữ liệu mẫu khi kiểm tra.
+Đối chiếu trực tiếp ngày **28/11/2026** trên schema `public`: **30 bảng vật lý**, **155 cột**, **41 FOREIGN KEY**. Trong đó có 29 bảng ứng dụng (bao gồm bảng hạ tầng/legacy) và 1 bảng `alembic_version`. Migration `20261128_06` đang ở `head`; Alembic check không phát hiện lệch model/schema. Không chèn dữ liệu mẫu khi kiểm tra.
 
 Nguồn kiểm chứng: [metadata database-schema.json](./docs/database-schema.json), [DDL đang tồn tại trong PostgreSQL](./distriflow/contracts/schema.postgresql.live.sql), [migration SQL để khởi tạo](./distriflow/contracts/schema.postgresql.sql). Toàn bộ cột và ràng buộc được mô tả ở **mục 11** cuối báo cáo.
 
@@ -646,12 +653,12 @@ Ràng buộc đã kiểm tra:
 
 ### `inbound_postings`
 
-Bút toán tăng tồn khi cất hàng đã kiểm nhận.
+Bút toán tăng tồn theo vị trí; một dòng nhập có thể chia nhiều số dư. UNIQUE theo cặp line_id, balance_id.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
 | `id` | `VARCHAR` | Không | PK | — |
-| `line_id` | `VARCHAR` | Không | FK, UK | — |
+| `line_id` | `VARCHAR` | Không | FK | — |
 | `balance_id` | `VARCHAR` | Không | FK | — |
 | `quantity` | `INTEGER` | Không | — | — |
 | `quarantined` | `INTEGER` | Không | — | — |
@@ -662,7 +669,7 @@ Ràng buộc đã kiểm tra:
 - PRIMARY KEY: `id`.
 - FOREIGN KEY `balance_id` → `inventory_balances(id)`.
 - FOREIGN KEY `line_id` → `inbound_lines(id)`.
-- UNIQUE: `line_id`.
+- UNIQUE: `line_id, balance_id`.
 
 ### `inbound_requests`
 
@@ -737,15 +744,9 @@ Ràng buộc đã kiểm tra:
 - INDEX `ix_inventory_postings_balance_id`: `balance_id`.
 - INDEX `ix_inventory_postings_task_id`: `task_id`.
 
-## 11. Từ điển dữ liệu PostgreSQL thực tế
-
-Sinh từ metadata schema public tại thời điểm kiểm tra. PK nhiều cột là khóa ghép; UNIQUE nhiều cột là duy nhất theo tổ hợp, không phải từng cột riêng. NULL là khả năng lưu NULL trong PostgreSQL.
-
-DEFAULT dưới đây là DEFAULT ở database, không phải giá trị mặc định của Python/ORM. Dấu — nghĩa là PostgreSQL chưa khai báo DEFAULT; ứng dụng cần truyền hoặc tự gán giá trị.
-
 ### `organizations`
 
-Tổ chức nhà cung cấp hoặc chủ hàng.
+Tổ chức nhà cung cấp, đại lý hoặc chủ sở hữu kho (WAREHOUSE).
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -798,7 +799,7 @@ Ràng buộc đã kiểm tra:
 
 ### `outbound_requests`
 
-Phiếu yêu cầu xuất, phương án shipper, trạng thái/version.
+Phiếu xuất cho đại lý (owner_id là bên nhận), phương án shipper, trạng thái/version.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -928,7 +929,7 @@ Ràng buộc đã kiểm tra:
 
 ### `skus`
 
-Mã hàng, tên, đơn vị cơ sở và chủ hàng.
+Mã hàng, tên, đơn vị cơ sở, cấp lưu kho 1–5 (nullable) và chủ hàng.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -937,12 +938,14 @@ Mã hàng, tên, đơn vị cơ sở và chủ hàng.
 | `name` | `VARCHAR` | Không | — | — |
 | `base_unit` | `VARCHAR` | Không | — | — |
 | `owner_id` | `VARCHAR` | Không | FK | — |
+| `storage_grade` | `INTEGER` | Có | — | — |
 
 Ràng buộc đã kiểm tra:
 
 - PRIMARY KEY: `id`.
 - FOREIGN KEY `owner_id` → `organizations(id)`.
 - UNIQUE: `code`.
+- CHECK `ck_sku_storage_grade`: `storage_grade >= 1 AND storage_grade <= 5`.
 - INDEX `ix_skus_owner_id`: `owner_id`.
 
 ### `stock_movements`
@@ -982,18 +985,6 @@ Ràng buộc đã kiểm tra:
 - UNIQUE: `task_id, balance_id`.
 - CHECK `ck_reservation_positive`: `quantity > 0`.
 - INDEX `ix_stock_reservations_task_id`: `task_id`.
-
-## 11. Từ điển dữ liệu PostgreSQL thực tế
-
-Sinh từ metadata schema public tại thời điểm kiểm tra. PK nhiều cột là khóa ghép; UNIQUE nhiều cột là duy nhất theo tổ hợp, không phải từng cột riêng. NULL là khả năng lưu NULL trong PostgreSQL.
-
-DEFAULT dưới đây là DEFAULT ở database, không phải giá trị mặc định của Python/ORM. Dấu — nghĩa là PostgreSQL chưa khai báo DEFAULT; ứng dụng cần truyền hoặc tự gán giá trị.
-
-## 11. Từ điển dữ liệu PostgreSQL thực tế
-
-Sinh từ metadata schema public tại thời điểm kiểm tra. PK nhiều cột là khóa ghép; UNIQUE nhiều cột là duy nhất theo tổ hợp, không phải từng cột riêng. NULL là khả năng lưu NULL trong PostgreSQL.
-
-DEFAULT dưới đây là DEFAULT ở database, không phải giá trị mặc định của Python/ORM. Dấu — nghĩa là PostgreSQL chưa khai báo DEFAULT; ứng dụng cần truyền hoặc tự gán giá trị.
 
 ### `storage_locations`
 
@@ -1036,12 +1027,6 @@ Ràng buộc đã kiểm tra:
 - FOREIGN KEY `supplier_id` → `organizations(id)`.
 - UNIQUE: `supplier_id, owner_id, sku_id`.
 
-## 11. Từ điển dữ liệu PostgreSQL thực tế
-
-Sinh từ metadata schema public tại thời điểm kiểm tra. PK nhiều cột là khóa ghép; UNIQUE nhiều cột là duy nhất theo tổ hợp, không phải từng cột riêng. NULL là khả năng lưu NULL trong PostgreSQL.
-
-DEFAULT dưới đây là DEFAULT ở database, không phải giá trị mặc định của Python/ORM. Dấu — nghĩa là PostgreSQL chưa khai báo DEFAULT; ứng dụng cần truyền hoặc tự gán giá trị.
-
 ### `users`
 
 Tài khoản, hash mật khẩu, vai trò và phạm vi kho.
@@ -1065,16 +1050,19 @@ Ràng buộc đã kiểm tra:
 
 ### `warehouses`
 
-Danh mục kho.
+Kho và tổ chức sở hữu tồn kho; owner_id nullable để bảo toàn dữ liệu cũ.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
 | `id` | `VARCHAR` | Không | PK | — |
 | `name` | `VARCHAR` | Không | UK | — |
+| `owner_id` | `VARCHAR` | Có | FK, UK | — |
 
 Ràng buộc đã kiểm tra:
 
 - PRIMARY KEY: `id`.
+- FOREIGN KEY `owner_id` → `organizations(id)`.
+- UNIQUE: `owner_id`.
 - UNIQUE: `name`.
 
 ## 12. Ứng dụng Android cho shipper
@@ -1403,3 +1391,497 @@ ba nhóm vẫn hiển thị đủ, bảng dài cuộn ngang trong khung thay vì
 Nếu PostgreSQL đang tắt, khởi động lại đúng container có sẵn bằng
 `docker start distriflow-real-db-1`; không xóa volume hoặc khởi tạo dữ liệu mẫu.
 Trang kiểm tra kết nối database: `http://127.0.0.1:8000/health/ready`.
+
+## 17. Cung ứng theo nhà cung cấp và mã SKU
+
+Phần **Quan hệ cung ứng theo SKU** có hai trường nhập: **Nhà cung cấp** và
+**Mã SKU** nhập tay, có gợi ý mã sản phẩm hiện có. **Tên sản phẩm** tự điền theo
+SKU, **Đơn vị tính** mặc định **Thùng**, đều chỉ đọc; danh sách quan hệ cũng hiển thị
+tên và đơn vị. Sản phẩm cũ có đơn vị khác vẫn hiển thị đơn vị thật, không tự quy đổi
+hoặc sửa tồn kho. Nhập mã không tồn tại xóa tên tự điền để tránh giữ thông tin SKU cũ.
+Không còn chọn/hiển thị cột
+chủ hàng ở phần này. Mỗi nhà cung cấp có thể được khai báo nhiều SKU; mỗi SKU
+cũng có thể được nhiều nhà cung cấp cung ứng.
+
+- Admin khai báo sản phẩm đầy đủ trong Danh mục trước, sau đó chọn nhà cung cấp
+  và nhập đúng mã SKU để lưu quan hệ. Mã chưa tồn tại bị từ chối, không tự tạo
+  sản phẩm thiếu tên, đơn vị hay chủ sở hữu. Mã được bỏ khoảng trắng đầu/cuối,
+  đối chiếu chính xác theo mã trong danh mục.
+- API mới `POST /api/v1/supply-relationships/by-code` nhận `supplier_id`,
+  `sku_code`; server tự tra `sku_id` và `owner_id`, không nhận chủ hàng từ form.
+  Chỉ `catalog.manage` được ghi, yêu cầu CSRF và Idempotency-Key; nhà cung cấp
+  và chủ hàng của sản phẩm phải còn hoạt động. Lưu lại cặp đã có trả về quan hệ cũ.
+- Phiếu nhập chỉ hiển thị SKU nằm trong danh sách cung ứng của nhà cung cấp
+  đã chọn và thuộc chủ hàng của phiếu. Đổi nhà cung cấp/chủ hàng xóa lựa chọn
+  dòng cũ. Backend tiếp tục từ chối SKU ngoài quan hệ, kể cả khi admin tạo phiếu
+  hoặc client cố gửi trực tiếp API. Khai báo quan hệ không tăng tồn kho.
+- Chủ hàng vẫn được lưu trong cơ sở dữ liệu và trên phiếu nhập để quản lý đúng
+  sở hữu hàng tồn. Không thay đổi bảng/FK, không cần migration, không sửa quan hệ
+  hoặc chứng từ đã có. Endpoint cũ được giữ tương thích và kiểm tra trạng thái hoạt động.
+
+```mermaid
+flowchart LR
+    A[Admin: Nhà cung cấp + mã SKU] --> B[Tra sản phẩm thật theo mã]
+    B --> C[Lấy SKU ID và chủ hàng tự động]
+    C --> D[Quan hệ cung ứng PostgreSQL]
+    D --> E[Phiếu nhập: lọc SKU theo nhà cung cấp]
+    E --> F[API kiểm tra quan hệ và chủ sở hữu]
+    F --> G[Tạo phiếu nhập, chưa tăng tồn]
+```
+
+Kiểm chứng lần cập nhật này: **60 backend tests đạt trên PostgreSQL test riêng**,
+**15 browser tests đạt**, build/type-check thành công. Có kiểm tra nhập mã thủ công,
+tự xác định chủ hàng, lưu lặp không nhân bản, từ chối mã lạ/đối tác ngừng hoạt động,
+CSRF/quyền ghi và SKU ngoài quan hệ trên phiếu nhập. API mới đã được nạp trên
+backend local; readiness PostgreSQL OK và website trả HTTP 200. Không nhập dữ liệu
+test vào database sử dụng thật.
+
+## 18. Mô hình nhà phân phối: nhà cung cấp → kho admin → đại lý
+
+### Quyết định nghiệp vụ hiện tại
+
+Theo xác nhận ngày 28/11/2026: **admin là chủ kho**, kho nhận hàng từ nhiều nhà cung
+cấp và cung cấp sản phẩm cho nhiều đại lý bán lẻ. Đại lý không sở hữu tồn đang nằm
+trong kho admin. Quyết định này thay cách gắn SKU/chủ hàng cho luồng mới ở các mục
+15–17 và đặc tả legacy trước đây; không đổi tên role kỹ thuật RETAILER_OWNER để
+không phá tài khoản, route hoặc client đang dùng.
+
+```mermaid
+flowchart LR
+    A[Admin khai báo nhà cung cấp] --> B[Mã SKU + tên nhập tay + Thùng]
+    B --> C[Danh mục sản phẩm thuộc kho]
+    B --> D[Cấp SKU được cung ứng]
+    D --> E[Tài khoản nhà cung cấp gửi phiếu nhập]
+    E --> F[Kho duyệt, kiểm nhận, xác nhận vị trí]
+    F --> G[Tồn của kho admin]
+    G --> H[Đại lý xem sản phẩm và gửi yêu cầu xuất]
+    H --> I[Kho duyệt, giữ khả dụng, soạn và đóng kiện]
+    I --> J[Kho và shipper xác nhận cùng phiên bản]
+    J --> K[Trừ tồn kho, lập biên nhận cho yêu cầu đại lý]
+```
+
+### Chức năng và cách nhập lần đầu
+
+1. **Thiết lập kho** bằng tên kho thật và gán phạm vi cho admin, supplier, đại lý,
+   shipper liên quan. Không tự sinh kho mẫu hoặc chọn kho bằng suy đoán.
+2. **Tài khoản & đối tác → Nhà cung cấp → Quan hệ cung ứng theo SKU:** chọn nhà cung
+   cấp, tự nhập mã SKU và **tên sản phẩm bằng tay**; đơn vị khóa **Thùng**. Lưu sẽ tạo
+   sản phẩm thuộc kho và quan hệ cung ứng trong cùng transaction. Không phải tạo sản
+   phẩm bên Danh mục trước nữa. Tên bắt buộc 2–150 ký tự, mã 1–60 ký tự, bỏ khoảng
+   trắng đầu/cuối. SKU mới luôn lưu đơn vị Thùng ở server, không chỉ trên giao diện.
+3. **Mã đã có:** cùng tên, đơn vị và chủ kho thì có thể cấp thêm cho nhà cung cấp khác;
+   cùng cặp supplier–SKU không tạo bản ghi trùng. Mã trùng nhưng khác tên/đơn vị/chủ
+   sở hữu báo 409, không tự đổi tên hoặc chuyển quyền sở hữu hàng/chứng từ cũ.
+4. **Danh mục & vị trí:** Sản phẩm là danh sách lấy từ khai báo cung ứng, có mã, tên,
+   đơn vị, kho/chủ sở hữu; nút khai báo dẫn về nhà cung cấp. Không còn form nhập sản
+   phẩm độc lập trên trang này. Vị trí vẫn quản lý riêng như trước.
+5. **Supplier gửi phiếu nhập:** chọn kho trong phạm vi và SKU đã được cấp, nhập số
+   lượng. Chủ sở hữu tự lấy từ kho, không chọn đại lý. API xác minh supplier membership,
+   kho và từng SKU; mã ngoài quan hệ hoặc giả chủ hàng bị từ chối. Admin duyệt, ghi
+   nhận hàng đạt/cách ly rồi cất vào vị trí; chỉ bước cuối mới ghi tăng tồn.
+6. **Đại lý:** màn `/retailer/inventory` đổi thành **Sản phẩm từ kho**, đọc API
+   `/api/v1/inventory/availability`, gồm mã, tên, đơn vị, lượng khả dụng theo kho đã
+   gán. Không hiển thị vị trí lưu, phiếu nhập, giao dịch hay đơn hàng của đại lý khác.
+   `/retailer/outbounds` tiếp tục tạo yêu cầu nhận hàng; trường đại lý xác định bên nhận,
+   không phải bên sở hữu số dư. Đại lý chỉ tạo/xem chứng từ gắn với membership của mình.
+7. **Xuất hàng:** khi duyệt, số dư được giữ từ chủ sở hữu thực của SKU (kho), không
+   từ đại lý nhận. Nhiều đại lý cạnh tranh cùng một lượng khả dụng; thiếu hàng rollback
+   toàn bộ, hủy chỉ trả lượng giữ của chính yêu cầu. Soạn/đóng kiện không trừ tồn;
+   vẫn cần hai xác nhận hợp lệ và chống ghi xuất lặp như luồng bàn giao hiện hữu.
+
+### Cơ sở dữ liệu và tương thích
+
+Migration **20261128_05** chỉ bổ sung `warehouses.owner_id` nullable, FK đến
+`organizations.id`, UNIQUE (mỗi tổ chức chủ kho gắn tối đa một kho). Schema PostgreSQL
+thực tế: **30 bảng / 154 cột / 41 FK**. Tổ chức nội bộ loại `WAREHOUSE` được tạo khi
+admin lần đầu lưu hàng cung ứng thành công cho kho; đây là cấu hình sở hữu, không
+phải tài khoản admin mới hay dữ liệu hàng mẫu. Không cần gán membership admin vào tổ chức này.
+
+| Trường | Ý nghĩa trong luồng mới |
+| --- | --- |
+| `warehouses.owner_id` | Tổ chức sở hữu kho, không phải user ID đăng nhập |
+| `skus.owner_id` | Tổ chức chủ kho |
+| `supply_relationships.owner_id` | Chủ kho nhận hàng mà supplier được phép cung ứng |
+| `inbound_requests.owner_id` | Chủ sở hữu tồn sau nhập: kho |
+| `inventory_balances.owner_id` | Chủ sở hữu số dư: kho |
+| `outbound_requests.owner_id` | Đại lý nhận hàng/yêu cầu xuất (giữ tên cột để tương thích) |
+| `outbound_allocations.balance_id` | Số dư kho thực tế được giữ cho dòng xuất |
+
+```mermaid
+erDiagram
+    organizations ||..o| warehouses : "owner_id UNIQUE nullable"
+    organizations ||..o{ skus : "owner_id = kho"
+    organizations ||..o{ supply_relationships : supplier_id
+    skus ||..o{ supply_relationships : sku_id
+    warehouses ||..o{ inbound_requests : warehouse_id
+    organizations ||..o{ inbound_requests : "owner_id = kho"
+    organizations ||..o{ inventory_balances : "owner_id = kho"
+    warehouses ||..o{ inventory_balances : warehouse_id
+    organizations ||..o{ outbound_requests : "owner_id = dai ly nhan"
+    outbound_requests ||..o{ outbound_lines : request_id
+    skus ||..o{ outbound_lines : sku_id
+    outbound_lines ||..o{ outbound_allocations : line_id
+    inventory_balances ||..o{ outbound_allocations : balance_id
+```
+
+ERD vật lý đầy đủ: [SVG](docs/diagrams/erd-full.svg),
+[Mermaid](distriflow/contracts/database.erd.mmd), từ điển metadata ở mục 11.
+
+**Dữ liệu legacy:** không backfill/chuyển sở hữu SKU, tồn hoặc chứng từ đã có. Warehouse
+chưa khai báo hàng mới có owner_id NULL để giữ luồng cũ; sau khi thiết lập chủ kho,
+phiếu nhập mới phải nhập cho kho. Chứng từ cũ vẫn được xem/xử lý theo ID và chủ sở hữu
+cũ; dữ liệu không bị xóa, cộng gộp sang kho hoặc chuyển từ đại lý âm thầm. Muốn chuyển
+số dư cũ cần nghiệp vụ điều chỉnh/chuyển quyền riêng có audit, chưa được triển khai.
+
+### Module và class
+
+```mermaid
+classDiagram
+    class SupplyRelations {
+        supplier
+        skuCode
+        productName
+        save()
+    }
+    class CatalogService {
+        create_supply_by_code()
+        warehouse_owner()
+        validate_lines()
+    }
+    class InboundService {
+        create()
+        review()
+        receive()
+        putaway()
+    }
+    class OutboundService {
+        create()
+        approve()
+        cancel()
+        pack()
+    }
+    class DistributionCatalog {
+        loadAvailability()
+        searchProducts()
+    }
+    SupplyRelations ..> CatalogService : shared API
+    InboundService ..> CatalogService : whitelist + stock owner
+    OutboundService ..> CatalogService : recipient + warehouse SKU
+    DistributionCatalog ..> CatalogService : scoped catalog
+```
+
+Backend giữ các module `catalog`, `inbound`, `outbound`, `inventory`; thêm migration
+riêng, không tạo API server/database theo role. Frontend tách `SupplyRelations.vue`,
+`CatalogPage.vue`, `RequestEditor.vue` và `DistributionCatalog.vue`. CSRF, version,
+Idempotency-Key, transaction và audit vẫn áp dụng. API cũ được giữ để đọc/tương thích;
+endpoint SKU legacy từ chối thêm độc lập khi kho đã có chủ sở hữu phân phối.
+
+Chưa có bảng giá, thu tiền, công nợ, hóa đơn thuế, đặt hàng online hoặc giao đến người
+mua cuối. Luồng hiện tại là cung ứng → nhập → yêu cầu xuất cho đại lý → bàn giao tại kho.
+
+### Kết quả kiểm chứng
+
+- 64 backend tests đạt trên PostgreSQL test riêng, gồm migration giữ nguyên số dư cũ,
+  mã cấp cho supplier, phiếu nhập vào kho, hai đại lý tranh lượng khả dụng và phân quyền.
+- 15 browser tests đạt trên dữ liệu cô lập; chạy bổ sung luồng hoàn chỉnh sau khi thêm
+  màn Sản phẩm từ kho cũng đạt: nhập 100 Thùng → xuất/bàn giao 25 → tồn kho còn 75.
+- 11 unit tests frontend, build/type-check đạt; Alembic check không phát hiện lệch schema.
+- Kiểm tra API local: PostgreSQL readiness OK, trường product_name và availability đã
+  được nạp, website HTTP 200. Không dùng thông tin/mật khẩu thật trong kiểm thử.
+- ERD SVG/DOT/Mermaid, OpenAPI, DDL và từ điển schema đã cập nhật từ PostgreSQL.
+
+Dữ liệu hiện dùng không được điền mẫu: vẫn 5 tài khoản; có 1 đối tác/membership đã
+khai báo, chưa có kho, SKU hay tồn. Cần **Thiết lập kho** bằng thông tin thật trước
+khi lưu mặt hàng cung ứng đầu tiên. Số đếm có timestamp ở docs/database-status.json.
+
+## 19. Chỉ nhà cung cấp gửi phiếu nhập, admin tiếp nhận
+
+Đã bỏ `inbound.create` khỏi WAREHOUSE_ADMIN. Admin không còn nút tạo phiếu nhập và
+gọi trực tiếp `POST /api/v1/inbound-requests` cũng nhận 403, kể cả SKU đã được cấp
+cho supplier hợp lệ. Admin giữ `inbound.read`/`inbound.manage`: xem phiếu gửi đến,
+duyệt/từ chối, kiểm nhận và xác nhận vị trí. Không đổi lịch sử hoặc xóa phiếu cũ.
+
+Nhà cung cấp đăng nhập tại [login](http://127.0.0.1:5173/login), tự chuyển tới
+[/supplier/inbounds](http://127.0.0.1:5173/supplier/inbounds). Chọn **Tạo yêu cầu nhập**,
+chọn mặt hàng trong danh sách mã được kho cấp, nhập **Số lượng (Thùng)** và gửi.
+Nhà cung cấp không tự nhập SKU mới hoặc chọn tổ chức supplier khác; API vẫn kiểm tra
+membership và kho. Hàng legacy có đơn vị khác hiển thị đơn vị thực, không tự quy đổi.
+
+Phiếu gửi thành công xuất hiện ở danh sách supplier, và admin cùng kho thấy ngay
+tại `/admin/inbounds` khi tải trang hoặc nhấn Làm mới. Chưa có cập nhật realtime/
+websocket; việc gửi yêu cầu chưa tăng tồn. Chỉ khi admin kiểm nhận và xác nhận vị trí
+mới có bút toán nhập như mục 18.
+
+Ảnh giao diện **từ database kiểm thử cô lập, không phải dữ liệu nghiệp vụ thật**:
+
+- [Form nhà cung cấp gửi phiếu](docs/screenshots/modules/supplier-inbound-form.png).
+- [Phiếu đã gửi trong cổng nhà cung cấp](docs/screenshots/modules/supplier-inbound-sent.png).
+
+Kiểm chứng: **65 backend tests đạt trên PostgreSQL test riêng**, **15 browser tests
+đạt**, build/type-check thành công. Browser test đăng nhập supplier, gửi 100 Thùng,
+đăng nhập admin kiểm tra phiếu hiện đúng kho và xác nhận không có nút tạo; luồng
+kiểm nhận/bàn giao tiếp tục đạt. Chưa gửi phiếu test vào database sử dụng thật.
+
+Kiểm tra cấu hình thật ở lần này: đã có 1 kho, 2 SKU và 2 quan hệ cung ứng; tài khoản
+SUPPLIER `pepsi` hoạt động và có membership nhưng **chưa gán kho**. Vì vậy cổng này
+chưa thấy mã hàng theo phạm vi và chưa thể gửi phiếu thật. Admin mở **Tài khoản &
+đối tác → Gán phạm vi**, chọn `pepsi`, đúng kho và tổ chức nhà cung cấp; lưu rồi đăng
+nhập lại `pepsi`. Không tự thay phạm vi hoặc gửi phiếu nhập vào dữ liệu thật khi kiểm thử.
+
+## 20. Form nhà cung cấp chỉ nhập mặt hàng và số lượng
+
+Theo yêu cầu rút gọn mới, form gửi phiếu của supplier chỉ có **Mã SKU · Tên hàng**
+(chọn từ dữ liệu admin khai báo) và **Số lượng (Thùng)**, có thêm/xóa dòng. Đã bỏ
+toàn bộ ô Chủ hàng/dữ liệu cũ, Kho và Nhà cung cấp. Đơn vị không nhập tự do. Phiếu
+vẫn chứa metadata kho/supplier/chủ sở hữu ở server để admin nhận và kiểm nhận đúng nơi.
+
+- `GET /api/v1/inbound-requests/supplier-context`: đọc các SKU hợp lệ từ cấu hình admin,
+  chỉ trả id, mã, tên và đơn vị. Không lấy danh sách hàng từ dữ liệu tự nhập của supplier.
+- `POST /api/v1/inbound-requests/from-supplier`: chỉ nhận `lines[{sku_id,quantity}]`.
+  Backend từ chối warehouse_id/supplier_id/owner_id do client tự thêm; tự xác định
+  supplier từ membership đang hoạt động, kho từ quan hệ cung ứng và chủ sở hữu từ kho.
+- Nếu đã gán phạm vi kho, sử dụng đúng kho đó. Nếu chưa gán trực tiếp nhưng chỉ có
+  **một kho nhận** được cấp qua quan hệ cung ứng, dùng đúng kho đó mà không sửa tài
+  khoản. Nếu không có cấu hình hoặc có nhiều kho chưa phân định, báo lỗi rõ cho admin,
+  không lấy kho đầu tiên hay kho toàn cục để gửi. Nhiều supplier membership cũng không
+  được tự chọn ngầm. Chỉ áp dụng cách xác định này cho luồng nhập supplier, không cấp
+  thêm quyền quản trị, xem tồn hoặc sửa dữ liệu của kho.
+- Chỉ nhận SKU thuộc đúng supplier/kho, đơn vị Thùng; số lượng nguyên từ 1 đến 10.000.000,
+  tối đa 100 dòng, không trùng SKU. Lệnh ghi có session, CSRF, Idempotency-Key và audit.
+- Sau khi gửi thành công, supplier thấy mã phiếu và admin của kho nhận thấy cùng phiếu
+  tại `/admin/inbounds` (tải trang/nhấn Làm mới). Phiếu ở trạng thái submitted/chờ duyệt,
+  chưa tăng tồn. Admin vẫn không có quyền tạo phiếu nhập.
+
+Tách code: backend `inbound/supplier_intake.py` xử lý cấu hình đích nhận;
+`service.py` lưu phiếu; `schemas.py` định nghĩa input chỉ gồm lines; `router.py` ghép API.
+Frontend dùng `SupplierInboundEditor.vue` và API riêng thay vì form nhiều mục dùng chung
+với yêu cầu xuất. Không đổi bảng hoặc cần migration mới; ERD mục 18 vẫn đúng.
+
+```mermaid
+sequenceDiagram
+    actor Supplier as Nhà cung cấp
+    participant UI as Form SKU và số lượng
+    participant API as Supplier Intake API
+    participant Config as Cấu hình admin trong PostgreSQL
+    participant Admin as Danh sách nhập kho admin
+    Supplier->>UI: Mở tạo yêu cầu nhập
+    UI->>API: GET supplier-context
+    API->>Config: Tra membership, kho nhận, SKU đã cấp
+    API-->>UI: Danh sách mã và tên hàng hợp lệ
+    Supplier->>UI: Chọn SKU, nhập số Thùng
+    UI->>API: POST lines + CSRF + Idempotency-Key
+    API->>Config: Xác minh lại, lưu phiếu đúng kho
+    API-->>UI: Mã phiếu đã lưu, chờ duyệt
+    Admin->>API: Tải lại danh sách nhập
+    API-->>Admin: Phiếu supplier vừa gửi
+```
+
+Đối chiếu cấu hình thật lần này (chỉ đọc): `pepsi` đã xác định được **2 mã hàng** và
+**1 admin kho nhận** từ cấu hình đã có, không cần chọn lại các trường ở form. Điều
+kiện phải gán kho trực tiếp ở cuối mục 19 được thay bằng quy tắc xác định duy nhất
+ở mục này. Chưa gửi phiếu thử vào database thật hoặc thay đổi phạm vi tài khoản.
+
+Kiểm thử lần cập nhật form rút gọn: **69 backend tests đạt trên PostgreSQL riêng**,
+**15 browser tests đạt**, build/type-check thành công. Có kiểm tra phiếu supplier
+hiện ở admin đúng kho, chặn giả metadata/SKU ngoài quyền, chặn cấu hình nhiều kho
+không xác định và gửi lặp không nhân đôi phiếu. Ảnh kiểm thử ở mục 19 đã cập nhật
+theo form hai trường mới; API local đã nạp và PostgreSQL readiness OK.
+
+## 21. Xác nhận nhập kho tự xếp vào vị trí trống
+
+> Quy tắc ban đầu dưới đây đã được bổ sung và thay thế về sức chứa/phân tầng bởi mục 22.
+
+Sau khi admin duyệt và ghi nhận kiểm nhận, phiếu ở trạng thái `received`. Nút cuối
+đổi thành **Xác nhận nhập kho & tự xếp vị trí**, không còn dropdown chọn vị trí.
+Server tự phân bổ rồi ghi tăng tồn và chuyển phiếu sang `stocked` trong cùng giao dịch.
+Cột **Vị trí đã xếp** trên từng dòng phiếu hiển thị mã vị trí đã lưu thực tế.
+
+Quy tắc ban đầu:
+
+- Mỗi dòng SKU có lượng thực nhận (đạt + cách ly) lớn hơn 0 dùng một vị trí trống riêng;
+  không tự trộn vào vị trí đang có hàng. Dòng không nhận được hàng không cần vị trí.
+- Chỉ chọn vị trí **đã khai báo trong đúng kho của phiếu**. Vị trí trống là không có
+  số dư liên kết nào có on_hand > 0, kể cả số dư của SKU/chủ sở hữu khác. Hàng cách ly
+  hoặc đã giữ vẫn chiếm chỗ. Vị trí đã xuất hết hàng có thể được dùng lại, không xóa lịch sử.
+- Ưu tiên **tầng thấp → hàng → cột → mã/ID**. Vị trí khai báo thủ công không có tọa độ
+  được xét sau các vị trí có tọa độ. Không tạo kệ/slot hoặc đưa hàng sang kho khác khi hết chỗ.
+- Nếu không đủ chỗ cho toàn bộ dòng thực nhận, trả lỗi 409, giữ phiếu `received` và
+  không ghi bất kỳ bút toán nhập/tăng tồn một phần nào. Thêm/giải phóng vị trí rồi xác nhận lại.
+- Lệnh khóa bản ghi kho bằng PostgreSQL FOR UPDATE và giữ đến commit; các thao tác
+  putaway cùng kho được tuần tự hóa. Hai phiếu đồng thời không cùng chiếm vị trí trống
+  cuối. Version và Idempotency-Key bảo vệ việc xác nhận lại/gửi lặp không tăng tồn hai lần.
+
+API `POST /api/v1/inbound-requests/{id}/putaway` trên giao diện mới chỉ gửi `version`.
+Trường `location_id` cũ được giữ tùy chọn cho client legacy, không dùng trong giao diện
+admin; các lệnh legacy cũng khóa cùng bản ghi kho để không tranh vị trí với auto-putaway.
+Phản hồi dòng phiếu thêm `locationCode`, tra từ inbound_postings → balance_locations →
+storage_locations, không phỏng đoán từ tên/mã chứng từ.
+
+Code: `inbound/putaway_service.py` xử lý khóa kho và chọn vị trí; `service.py` ghi số dư,
+liên kết vị trí và bút toán nhập; `InboundPage.vue` bỏ trường chọn tay và hiển thị kết quả.
+Không đổi bảng/ERD, không cần migration và không xếp lại hàng/chứng từ đã hoàn tất trước đó.
+
+```mermaid
+flowchart TD
+    A[Phiếu đã kiểm nhận] --> B[Xác nhận nhập kho, chỉ gửi version]
+    B --> C[Kiểm tra quyền và version, khóa kho]
+    C --> D[Tìm vị trí trống theo thứ tự]
+    D --> E{Đủ vị trí cho các dòng thực nhận?}
+    E -->|Không| F[Báo thiếu chỗ, rollback, chưa tăng tồn]
+    E -->|Có| G[Gán vị trí riêng cho từng dòng SKU]
+    G --> H[Ghi số dư, bút toán nhập, audit và receipt]
+    H --> I[Commit, phiếu stocked, trả mã vị trí đã xếp]
+```
+
+**Giới hạn cần biết:** đây là phân bổ vị trí trên phần mềm, không tự vận chuyển hàng
+vật lý trong kho thủ công. Chưa có tải trọng/thể tích/số Thùng tối đa cho từng kệ nên
+không kiểm tra hàng có vừa kệ hay không, không tự chia số lượng một SKU ra nhiều vị trí.
+Toàn bộ lượng của một dòng nằm ở một vị trí; nhân viên vẫn phải kiểm tra khả năng chứa
+và cất hàng thực tế. Chưa có quy tắc khu cách ly riêng ngoài cờ không khả dụng trên tồn.
+
+Kiểm chứng: **74 backend tests đạt trên PostgreSQL riêng**, gồm hai phiếu đồng thời
+tranh vị trí cuối, bỏ qua vị trí có hàng/cách ly, tái dùng chỗ đã hết hàng, nhiều SKU
+vào vị trí riêng, gửi lặp và thiếu chỗ rollback. **15 browser tests đạt**, luồng nhập
+không chọn vị trí và hiển thị mã tự xếp, sau đó xuất/bàn giao trừ tồn đúng. Build/type-check đạt.
+
+Đối chiếu thật ở lần này (chỉ đọc): có 1 phiếu `received`, **0 vị trí đã khai báo**.
+Cần vào **Tồn kho → Bản đồ 800 vị trí → khởi tạo/xác nhận vị trí** một lần bằng
+cấu hình kệ đơn đã thống nhất, rồi quay lại xác nhận nhập kho. Không tự tạo 800 vị trí,
+không xác nhận phiếu hoặc ghi tồn thật trong lúc phát triển/kiểm thử.
+
+## 22. Phân cấp sản phẩm và tự xếp đúng tầng, đúng sức chứa
+
+Theo quy tắc đã xác nhận, **Quan hệ cung ứng theo SKU** thêm trường bắt buộc
+**Cấp lưu kho** khi khai báo sản phẩm. Đơn vị vẫn khóa **Thùng**; mã và tên hàng
+do admin nhập. Danh sách cung ứng và danh mục sản phẩm hiển thị cấp, tầng và sức chứa.
+
+| Cấp sản phẩm | Tầng được phép | Sức chứa tối đa mỗi vị trí |
+| --- | --- | --- |
+| 5 | 1–2 | 500 Thùng |
+| 4 | 3–4 | 600 Thùng |
+| 3 | 5–6 | 700 Thùng |
+| 2 | 7–8 | 800 Thùng |
+| 1 | 9–10 | 900 Thùng |
+
+Cấp nằm ở `skus.storage_grade`, không lưu trùng theo từng nhà cung cấp. Một mã hàng
+được nhiều nhà cung cấp cung ứng vẫn dùng chung một quy tắc lưu kho. API từ chối
+việc gán cấp khác cho SKU đã phân cấp (409), không âm thầm đổi cấp và di chuyển tồn.
+SKU cũ được giữ NULL để admin phân loại, không tự đoán cấp từ tên hàng hoặc tồn cũ.
+Để phân loại SKU cũ: chọn đúng nhà cung cấp, nhập lại đúng mã và tên đã có, chọn cấp,
+rồi lưu quan hệ cung ứng; không tạo bản sao SKU hoặc nhân đôi quan hệ.
+
+### Luồng xác nhận nhập
+
+- Nhà cung cấp chỉ gửi SKU đã được cấp và số Thùng; không được tự chọn cấp hay vị trí.
+- Sau kiểm nhận, admin xác nhận nhập kho. Server đọc cấp từ SKU trong database,
+  khóa kho và lập phương án cho **toàn bộ** phiếu trước khi tăng tồn.
+- Chỉ dùng vị trí trống đã khai báo, đúng kho và đúng nhóm tầng. Vị trí không có
+  tọa độ không được suy diễn từ mã. Ưu tiên tầng thấp, hàng, cột, mã/ID.
+- Tổng hàng đạt và cách ly đều tính vào sức chứa. Ví dụ cấp 5 nhập 1.200 Thùng sẽ
+  chia thành 500 + 500 + 200 ở ba vị trí riêng thuộc tầng 1–2.
+- Không trộn SKU, không dùng lại vị trí đã được chọn cho dòng khác trong cùng phiếu;
+  không dồn thêm vào vị trí còn hàng dù chưa đầy. Chỗ đã hết tồn có thể được dùng lại.
+- Nếu bất kỳ SKU nào chưa có cấp: lỗi 422, chưa ghi tăng tồn. Thiếu vị trí đúng tầng:
+  lỗi 409, giữ phiếu `received`, rollback toàn bộ; không tự tràn sang tầng khác.
+- Bút toán ghi số Thùng và lượng cách ly riêng tại từng vị trí. Phiếu hiển thị toàn bộ
+  vị trí đã xếp cùng số Thùng, thay vì chỉ hiện một vị trí cuối cùng.
+- Version, Idempotency-Key và khóa kho vẫn bảo vệ gửi lặp và hai phiếu tranh chỗ cuối.
+
+```mermaid
+flowchart TD
+    A[Phiếu đã kiểm nhận] --> B[Khóa kho và đọc cấp từng SKU]
+    B --> C{Mọi SKU đã có cấp?}
+    C -->|Không| X[Rollback, chưa tăng tồn]
+    C -->|Có| D[Tính số vị trí theo tổng Thùng và sức chứa]
+    D --> E[Tìm vị trí trống đúng nhóm tầng, loại chỗ đã chọn]
+    E --> F{Đủ chỗ cho toàn bộ phiếu?}
+    F -->|Không| X
+    F -->|Có| G[Chia số lượng đạt và cách ly theo từng vị trí]
+    G --> H[Ghi số dư, vị trí, bút toán và trạng thái stocked]
+    H --> I[Commit và hiển thị các vị trí thực tế]
+```
+
+### Cấu trúc code và cơ sở dữ liệu
+
+- `catalog/storage_policy.py`: bảng quy tắc cấp → tầng/sức chứa, dùng chung cho DTO và planner.
+- `catalog/schemas.py`, `service.py`: kiểm tra đầu vào, lưu cấp và bảo vệ tính nhất quán SKU.
+- `inbound/putaway_service.py`: lập phương án phân tầng, chia lượng và khóa vị trí.
+- `inbound/service.py`: ghi số dư và bút toán, trả danh sách `locations` của mỗi dòng.
+- `SupplyRelations.vue`, `CatalogPage.vue`, `InboundPage.vue`: khai báo cấp, tra cứu và xem kết quả.
+
+Migration **20261128_06** thêm `skus.storage_grade` nullable với CHECK 1–5; thay
+UNIQUE đơn `inbound_postings.line_id` bằng UNIQUE ghép `(line_id, balance_id)`.
+Một dòng nhập được có nhiều bút toán tại các số dư khác nhau. Không xóa hoặc viết
+lại bút toán cũ; downgrade từ chối khi có cấp đã gán hoặc dòng nhập đã chia để tránh mất dữ liệu.
+Schema kiểm tra trực tiếp: **30 bảng, 155 cột, 41 FK**, Alembic check không lệch model.
+
+```mermaid
+erDiagram
+    SKUS ||--o{ INBOUND_LINES : sku_id
+    INBOUND_REQUESTS ||--o{ INBOUND_LINES : request_id
+    INBOUND_LINES ||--o{ INBOUND_POSTINGS : line_id
+    INVENTORY_BALANCES ||--o{ INBOUND_POSTINGS : balance_id
+    INVENTORY_BALANCES ||--o| BALANCE_LOCATIONS : balance_id
+    STORAGE_LOCATIONS ||--o{ BALANCE_LOCATIONS : location_id
+    SKUS {
+        string id PK
+        string code UK
+        int storage_grade "NULL hoặc 1–5"
+    }
+    INBOUND_POSTINGS {
+        string id PK
+        string line_id FK
+        string balance_id FK
+        int quantity
+        int quarantined
+    }
+```
+
+UNIQUE ghép của bút toán xem từ điển mục 11; không hiểu nhầm từng FK là duy nhất.
+ERD vật lý đầy đủ và các nhóm đã tái sinh từ PostgreSQL:
+[catalog](docs/diagrams/erd-catalog.svg), [nhập kho](docs/diagrams/erd-inbound.svg),
+[toàn hệ thống](docs/diagrams/erd-full.svg), [metadata](docs/database-schema.json).
+
+Đây là giới hạn **số Thùng trên phần mềm**, không phải chứng nhận tải trọng an toàn
+của kệ. Nhân viên kho thủ công vẫn cất hàng theo vị trí được chỉ định; cần kiểm tra
+tải trọng, kích thước và điều kiện bảo quản thực tế. Hàng cách ly vẫn không khả dụng;
+chưa có khu cách ly vật lý riêng. Hàng/phiếu đã nhập trước thay đổi này không tự xếp lại.
+
+Đối chiếu metadata lần cập nhật này ghi nhận 800 vị trí và 2 bút toán nhập đã có
+trong database thật. Việc phát triển không gửi phiếu thử, không khởi tạo lại vị trí,
+không xác nhận nhập hoặc thay đổi tồn này. Dữ liệu kiểm thử nằm trong database riêng.
+
+```mermaid
+classDiagram
+    class Sku {
+        storage_grade : int nullable
+    }
+    class StoragePolicy {
+        storage_policy(grade) levelsAndCapacity
+    }
+    class PutawayPlanner {
+        lock_warehouse()
+        empty_positions(levels, excluded)
+        plan_putaway() segments
+    }
+    class InboundService {
+        putaway() commitPostings
+        dto() locationsWithQuantities
+    }
+    class InboundPosting {
+        line_id
+        balance_id
+        quantity
+        quarantined
+    }
+    PutawayPlanner ..> Sku : read grade
+    PutawayPlanner ..> StoragePolicy : correct levels and capacity
+    InboundService ..> PutawayPlanner : plan entire receipt
+    InboundService ..> InboundPosting : one posting per segment
+```
+
+Kiểm chứng cuối: **95 backend tests đạt trên PostgreSQL kiểm thử riêng**, gồm giới hạn
+đúng/vượt sức chứa của cả 5 cấp, chia nhiều SKU không trùng vị trí, bảo toàn hàng cách ly,
+thiếu đúng tầng rollback, SKU chưa cấp, chặn đổi cấp, gửi lặp, tranh vị trí và migration
+không mất dữ liệu. **15 browser tests**, **11 unit frontend** đạt; build/type-check đạt.
+Backend còn 16 cảnh báo deprecation từ thư viện/mã ngày giờ cũ, không có bài kiểm thử lỗi.

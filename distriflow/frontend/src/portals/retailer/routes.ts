@@ -5,6 +5,6 @@ export const retailerRoutes: RouteRecordRaw[] = [{
   children: [
     { path: '', redirect: '/retailer/outbounds' },
     { path: 'outbounds', component: () => import('../../features/outbound/OutboundPage.vue'), meta: { access: 'outbound.read' } },
-    { path: 'inventory', component: () => import('../../features/inventory/InventoryPage.vue'), meta: { access: 'inventory.read' } },
+    { path: 'inventory', component: () => import('../../features/inventory/DistributionCatalog.vue'), meta: { access: 'inventory.read' } },
   ],
 }]

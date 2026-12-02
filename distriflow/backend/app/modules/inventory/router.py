@@ -14,6 +14,65 @@ from .schemas import HoldCommand
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 
 
+@router.get("/availability")
+def availability(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access("inventory.read")),
+):
+    from sqlalchemy import func, or_
+    from app.modules.catalog.service import warehouse_owner_ids
+
+    query = select(Sku).where(Sku.owner_id.in_(warehouse_owner_ids(db, user)))
+    if user.role == "RETAILER_OWNER":
+        linked = memberships(db, user)
+        if not db.scalar(
+            select(Organization.id).where(
+                Organization.id.in_(linked),
+                Organization.kind == "RETAILER",
+                Organization.active.is_(True),
+            )
+        ):
+            raise HTTPException(
+                403, "Tài khoản chưa liên kết với đại lý đang hoạt động"
+            )
+        query = select(Sku).where(
+            or_(
+                Sku.owner_id.in_(warehouse_owner_ids(db, user)),
+                Sku.owner_id.in_(linked),
+            )
+        )
+    result = []
+    for sku in db.scalars(query.order_by(Sku.code)).all():
+        quantity = db.scalar(
+            select(
+                func.coalesce(
+                    func.sum(
+                        InventoryBalance.on_hand
+                        - InventoryBalance.reserved
+                        - InventoryBalance.unavailable
+                    ),
+                    0,
+                )
+            )
+            .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
+            .where(
+                Warehouse.name == user.warehouse_scope,
+                InventoryBalance.owner_id == sku.owner_id,
+                InventoryBalance.sku_code == sku.code,
+            )
+        )
+        result.append(
+            {
+                "id": sku.id,
+                "code": sku.code,
+                "name": sku.name,
+                "unit": sku.base_unit,
+                "available": quantity,
+            }
+        )
+    return result
+
+
 @router.get("/balances")
 def balances(
     db: Session = Depends(get_db),

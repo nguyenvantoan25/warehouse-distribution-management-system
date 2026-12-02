@@ -735,6 +735,25 @@
         }
       }
     },
+    "/api/v1/inventory/availability": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Availability",
+        "operationId": "availability_api_v1_inventory_availability_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inventory/balances": {
       "get": {
         "tags": [
@@ -1270,6 +1289,139 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/supply-relationships/by-code": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Add Supply By Code",
+        "operationId": "add_supply_by_code_api_v1_supply_relationships_by_code_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplyCodeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-requests/supplier-context": {
+      "get": {
+        "tags": [
+          "inbound"
+        ],
+        "summary": "Supplier Context",
+        "operationId": "supplier_context_api_v1_inbound_requests_supplier_context_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-requests/from-supplier": {
+      "post": {
+        "tags": [
+          "inbound"
+        ],
+        "summary": "From Supplier",
+        "operationId": "from_supplier_api_v1_inbound_requests_from_supplier_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInboundCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -2169,7 +2321,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "shipper_id": {
@@ -2254,7 +2406,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           }
         },
@@ -2286,7 +2438,7 @@
           },
           "quantity": {
             "type": "integer",
-            "exclusiveMinimum": 0,
+            "exclusiveMinimum": 0.0,
             "title": "Quantity"
           },
           "release": {
@@ -2317,7 +2469,8 @@
           },
           "owner_id": {
             "type": "string",
-            "title": "Owner Id"
+            "title": "Owner Id",
+            "default": ""
           },
           "warehouse_id": {
             "type": "string",
@@ -2336,7 +2489,6 @@
         "type": "object",
         "required": [
           "supplier_id",
-          "owner_id",
           "warehouse_id",
           "lines"
         ],
@@ -2430,13 +2582,13 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "package_count": {
             "type": "integer",
-            "maximum": 100,
-            "minimum": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
             "title": "Package Count"
           }
         },
@@ -2475,18 +2627,25 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "location_id": {
-            "type": "string",
-            "title": "Location Id"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id",
+            "description": "Legacy clients only; omit to allocate empty positions automatically"
           }
         },
         "type": "object",
         "required": [
-          "version",
-          "location_id"
+          "version"
         ],
         "title": "PutawayCommand"
       },
@@ -2515,7 +2674,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "lines": {
@@ -2549,12 +2708,12 @@
           },
           "good": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Good"
           },
           "quarantined": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 0.0,
             "title": "Quarantined"
           }
         },
@@ -2574,8 +2733,8 @@
           },
           "quantity": {
             "type": "integer",
-            "maximum": 10000000,
-            "exclusiveMinimum": 0,
+            "maximum": 10000000.0,
+            "exclusiveMinimum": 0.0,
             "title": "Quantity"
           }
         },
@@ -2590,7 +2749,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "accepted": {
@@ -2609,7 +2768,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "accepted": {
@@ -2634,7 +2793,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "package_code": {
@@ -2708,6 +2867,73 @@
           "owner_id"
         ],
         "title": "SkuCreate"
+      },
+      "SupplierInboundCreate": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/RequestLine"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "SupplierInboundCreate"
+      },
+      "SupplyCodeCreate": {
+        "properties": {
+          "supplier_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Supplier Id"
+          },
+          "sku_code": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Sku Code"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "storage_grade": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Grade"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "supplier_id",
+          "sku_code"
+        ],
+        "title": "SupplyCodeCreate"
       },
       "SupplyCreate": {
         "properties": {
@@ -2841,7 +3067,7 @@
           },
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           },
           "password": {
@@ -2911,7 +3137,7 @@
         "properties": {
           "version": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 1.0,
             "title": "Version"
           }
         },

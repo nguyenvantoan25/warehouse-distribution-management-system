@@ -5,9 +5,50 @@ from app.core.database import get_db
 from app.modules.auth.access import require_access
 from app.modules.auth.models import User
 from . import service
-from .schemas import InboundCreate, ReviewCommand, ReceiveCommand, PutawayCommand
+from .schemas import (
+    InboundCreate,
+    SupplierInboundCreate,
+    ReviewCommand,
+    ReceiveCommand,
+    PutawayCommand,
+)
 
 router = APIRouter(prefix="/inbound-requests", tags=["inbound"])
+
+
+@router.get("/supplier-context")
+def supplier_context(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access("inbound.create")),
+):
+    from .supplier_intake import configuration
+
+    _, _, products = configuration(db, user)
+    return {
+        "products": [
+            {"id": sku.id, "code": sku.code, "name": sku.name, "unit": sku.base_unit}
+            for sku in products
+        ]
+    }
+
+
+@router.post("/from-supplier", status_code=201)
+def from_supplier(
+    cmd: SupplierInboundCreate,
+    key: str | None = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access("inbound.create")),
+):
+    return execute(
+        db,
+        user.id,
+        key,
+        "inbound.supplier-submit",
+        "inbounds",
+        cmd.model_dump(),
+        {},
+        lambda: service.create_from_supplier(db, user, cmd),
+    )
 
 
 @router.get("")

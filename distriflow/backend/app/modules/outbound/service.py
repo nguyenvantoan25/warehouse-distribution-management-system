@@ -75,8 +75,8 @@ def dto(db, request):
 
 def create(db, user, cmd):
     owner_scope(db, user, cmd.owner_id)
-    warehouse(db, user, cmd.warehouse_id)
-    validate_lines(db, cmd.owner_id, cmd.lines)
+    target_warehouse = warehouse(db, user, cmd.warehouse_id)
+    validate_lines(db, cmd.owner_id, cmd.lines, target_warehouse.owner_id)
     if cmd.shipper_mode == "OWNER_ASSIGNED":
         shipper = db.get(User, cmd.shipper_id)
         if (
@@ -125,7 +125,7 @@ def approve(db, request, cmd):
         balances = db.scalars(
             select(InventoryBalance)
             .where(
-                InventoryBalance.owner_id == request.owner_id,
+                InventoryBalance.owner_id == sku.owner_id,
                 InventoryBalance.sku_code == sku.code,
                 InventoryBalance.warehouse_id == request.warehouse_id,
             )

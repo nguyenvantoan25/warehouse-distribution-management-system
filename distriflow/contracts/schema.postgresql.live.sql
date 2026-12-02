@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict wjVePKn2D1DxEakUxcRlyEnEhtLauetnbRQ7F05hjMXBzcGNDhauRDXoVIzrWzL
+\restrict 0Y4tANym5vTt3QKTHpbin96mdrKe3TfnsapMqZPRRehXMVgh2SNhH6WaSXltE4Q
 
 -- Dumped from database version 16.15
 -- Dumped by pg_dump version 16.15
@@ -332,7 +332,9 @@ CREATE TABLE public.skus (
     code character varying NOT NULL,
     name character varying NOT NULL,
     base_unit character varying NOT NULL,
-    owner_id character varying NOT NULL
+    owner_id character varying NOT NULL,
+    storage_grade integer,
+    CONSTRAINT ck_sku_storage_grade CHECK (((storage_grade >= 1) AND (storage_grade <= 5)))
 );
 
 
@@ -414,7 +416,8 @@ CREATE TABLE public.users (
 
 CREATE TABLE public.warehouses (
     id character varying NOT NULL,
-    name character varying NOT NULL
+    name character varying NOT NULL,
+    owner_id character varying
 );
 
 
@@ -504,14 +507,6 @@ ALTER TABLE ONLY public.idempotency_requests
 
 ALTER TABLE ONLY public.inbound_lines
     ADD CONSTRAINT inbound_lines_pkey PRIMARY KEY (id);
-
-
---
--- Name: inbound_postings inbound_postings_line_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.inbound_postings
-    ADD CONSTRAINT inbound_postings_line_id_key UNIQUE (line_id);
 
 
 --
@@ -779,6 +774,14 @@ ALTER TABLE ONLY public.handover_confirmations
 
 
 --
+-- Name: inbound_postings uq_inbound_posting_line_balance; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inbound_postings
+    ADD CONSTRAINT uq_inbound_posting_line_balance UNIQUE (line_id, balance_id);
+
+
+--
 -- Name: stock_movements uq_stock_issue_per_task; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -800,6 +803,14 @@ ALTER TABLE ONLY public.storage_locations
 
 ALTER TABLE ONLY public.package_scans
     ADD CONSTRAINT uq_task_package_scan UNIQUE (task_id, package_id);
+
+
+--
+-- Name: warehouses uq_warehouses_owner; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.warehouses
+    ADD CONSTRAINT uq_warehouses_owner UNIQUE (owner_id);
 
 
 --
@@ -982,6 +993,14 @@ ALTER TABLE ONLY public.balance_locations
 
 ALTER TABLE ONLY public.balance_locations
     ADD CONSTRAINT balance_locations_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.storage_locations(id);
+
+
+--
+-- Name: warehouses fk_warehouses_owner; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.warehouses
+    ADD CONSTRAINT fk_warehouses_owner FOREIGN KEY (owner_id) REFERENCES public.organizations(id);
 
 
 --
@@ -1284,4 +1303,4 @@ ALTER TABLE ONLY public.supply_relationships
 -- PostgreSQL database dump complete
 --
 
-\unrestrict wjVePKn2D1DxEakUxcRlyEnEhtLauetnbRQ7F05hjMXBzcGNDhauRDXoVIzrWzL
+\unrestrict 0Y4tANym5vTt3QKTHpbin96mdrKe3TfnsapMqZPRRehXMVgh2SNhH6WaSXltE4Q

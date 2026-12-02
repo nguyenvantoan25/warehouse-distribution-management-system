@@ -75,7 +75,7 @@ onMounted(load)
       <label>{{ editing ? 'Mật khẩu mới' : 'Mật khẩu' }}<input v-model="form.password" type="password" :required="!editing" minlength="10" maxlength="128" autocomplete="new-password" :aria-label="editing ? 'Mật khẩu mới' : 'Mật khẩu'"/></label>
       <p v-if="editing" class="module-note">Để trống mật khẩu nếu không đổi. Sau khi sửa, tài khoản cần đăng nhập lại.</p>
       <label v-if="group.role === 'SUPPLIER'">Loại hàng cung cấp<textarea v-model="form.goods" required maxlength="1000" rows="3" aria-label="Loại hàng cung cấp"/></label>
-      <p class="module-note">{{ group.role === 'SUPPLIER' ? 'Loại hàng là thông tin mô tả, không tự cấp quyền cung ứng SKU.' : group.role === 'SHIPPER' ? 'Shipper chỉ được xem và xử lý nhiệm vụ được phân.' : 'Đại lý là đối tác chủ hàng / bán lẻ trong các luồng xuất và tồn kho.' }}</p>
+      <p class="module-note">{{ group.role === 'SUPPLIER' ? 'Loại hàng là thông tin mô tả, không tự cấp quyền cung ứng SKU.' : group.role === 'SHIPPER' ? 'Shipper chỉ được xem và xử lý nhiệm vụ được phân.' : 'Đại lý yêu cầu nhận hàng xuất từ kho, không sở hữu tồn kho của admin.' }}</p>
       <p class="module-note">Tài khoản mới thuộc phạm vi kho của quản trị viên. Nếu chưa có kho, cần thiết lập kho và gán phạm vi trước khi vận hành.</p>
       <div class="ops-actions"><button class="ops-button" :disabled="busy">{{ busy ? 'Đang lưu…' : 'Lưu tài khoản' }}</button><button v-if="editing" type="button" class="ops-button secondary" :disabled="busy" @click="reset">Hủy sửa</button></div>
     </form>

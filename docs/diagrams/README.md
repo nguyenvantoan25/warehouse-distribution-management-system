@@ -1,8 +1,12 @@
 # ERD PostgreSQL của DistriFlow
 
+Revision hiện hành **20261128_06**: thêm cấp 1–5 nullable trên SKU, CHECK phạm vi;
+bút toán nhập cho phép nhiều vị trí trên cùng dòng, UNIQUE theo cặp line_id/balance_id.
+30 bảng, 155 cột, 41 FK. Các revision bên dưới là lịch sử, không phải schema hiện hành.
+
 Các ảnh và nguồn DOT ở đây được sinh từ bảng vật lý trong PostgreSQL, không suy diễn quan hệ từ tên cột. Metadata: [database-schema.json](../database-schema.json). Báo cáo có từ điển dữ liệu từng bảng: [README gốc](../../README.md).
 
-- [ERD đầy đủ](erd-full.svg): 30 bảng, 40 foreign key tại thời điểm đối chiếu 26/11/2026.
+- [ERD đầy đủ](erd-full.svg): 30 bảng, 155 cột, 41 foreign key tại thời điểm đối chiếu 28/11/2026.
 - [Tài khoản và danh mục](erd-catalog.svg).
 - [Nhập kho và số dư](erd-inbound.svg).
 - [Xuất kho và đóng kiện](erd-outbound.svg).
@@ -44,3 +48,8 @@ giữ nguyên ID, mã vị trí và liên kết số dư. Ràng buộc CHECK m�
 Revision mới nhất `20261126_04` bổ sung tên hồ sơ, dấu xóa mềm và version ở `users`,
 loại hàng cung cấp ở `organizations`. ERD catalog/full và metadata đã cập nhật:
 30 bảng, 153 cột, 40 FK; không thêm bảng tài khoản/đối tác trùng lặp.
+
+Revision hiện tại `20261128_05`: thêm `warehouses.owner_id` nullable, UNIQUE và FK
+đến `organizations`. Organization loại WAREHOUSE sở hữu SKU/tồn mới; đại lý là bên
+nhận trên phiếu xuất. Không backfill hoặc đổi chủ sở hữu hàng cũ. ERD đầy đủ và
+các nhóm đã tái sinh từ PostgreSQL: 30 bảng, 154 cột, 41 FK. Xem mục 18 báo cáo gốc.

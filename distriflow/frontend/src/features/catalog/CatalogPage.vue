@@ -6,30 +6,29 @@ import { createCatalogRecord } from './api'
 import { can } from '../../app/access'
 
 type Section = 'skus' | 'locations'
-const productUnit = 'Thùng'
-const { partners, skus, warehouses, locations, owners, loading, error, load } = useCatalog()
+const { partners, skus, warehouses, locations, loading, error, load } = useCatalog()
 const section = ref<Section>('skus')
 const notice = ref('')
 const busy = ref(false)
 const search = ref('')
-const form = reactive({ name: '', code: '', owner_id: '', warehouse_id: '' })
+const form = reactive({ code: '', warehouse_id: '' })
 const tabs: { id: Section; label: string }[] = [{ id: 'skus', label: 'Sản phẩm' }, { id: 'locations', label: 'Vị trí kho' }]
 const nameOf = (id: string) => partners.value.find(p => p.id === id)?.name ?? id
 const rows = computed(() => {
   const values = section.value === 'skus'
-    ? skus.value.map(s => [s.code, s.name, s.baseUnit, nameOf(s.ownerId)])
+    ? skus.value.map(s => [s.code, s.name, s.baseUnit, s.storageGrade ? `Cấp ${s.storageGrade} · Tầng ${s.storageLevels?.join('–')} · ${s.positionCapacity} Thùng/vị trí` : 'Chưa phân cấp', nameOf(s.ownerId)])
     : locations.value.map(l => [l.code, warehouses.value.find(w => w.id === l.warehouseId)?.name ?? l.warehouseId])
   return values.filter(row => row.join(' ').toLowerCase().includes(search.value.toLowerCase()))
 })
-const columns = computed(() => section.value === 'skus' ? ['Mã SKU', 'Tên hàng', 'Đơn vị', 'Chủ hàng'] : ['Mã vị trí', 'Kho'])
+const columns = computed(() => section.value === 'skus' ? ['Mã SKU', 'Tên hàng', 'Đơn vị', 'Lưu kho', 'Kho / chủ sở hữu'] : ['Mã vị trí', 'Kho'])
 async function save() {
-  if (!tabs.some(tab => tab.id === section.value)) return
+  if (section.value !== 'locations') return
   busy.value = true; notice.value = ''
   const path = `/${section.value}`
-  const payload = section.value === 'skus' ? { code: form.code, name: form.name, base_unit: productUnit, owner_id: form.owner_id } : { warehouse_id: form.warehouse_id, code: form.code }
+  const payload = { warehouse_id: form.warehouse_id, code: form.code }
   try {
     await createCatalogRecord(path, payload); await load()
-    notice.value = 'Đã lưu danh mục vào cơ sở dữ liệu.'; form.name = ''; form.code = ''
+    notice.value = 'Đã lưu danh mục vào cơ sở dữ liệu.'; form.code = ''
   } catch (e) { notice.value = e instanceof Error ? e.message : 'Không thể lưu danh mục' }
   finally { busy.value = false }
 }
@@ -63,15 +62,11 @@ async function save() {
         </tbody>
       </table></div>
     </section>
-    <form v-if="can('catalog.manage')" class="ops-panel module-form" @submit.prevent="save">
+    <section v-if="section === 'skus' && can('catalog.manage')" class="ops-panel module-form"><h2>Danh mục từ nhà cung cấp</h2><p class="module-note">Khai báo mã SKU, tên sản phẩm và đơn vị Thùng ở nhà cung cấp. Sản phẩm thuộc kho, dùng chung để phân phối cho các đại lý.</p><RouterLink class="ops-button" to="/admin/accounts?group=supplier">Khai báo hàng cung ứng</RouterLink></section>
+    <form v-if="can('catalog.manage') && section === 'locations'" class="ops-panel module-form" @submit.prevent="save">
       <h2><Plus :size="17"/> Thêm {{ tabs.find(t => t.id === section)?.label.toLowerCase() }}</h2>
-      <template v-if="section === 'skus'">
-        <label>Mã SKU<input v-model="form.code" required/></label>
-        <label>Tên hàng<input v-model="form.name" required minlength="2"/></label>
-        <label>Đơn vị tính<input :value="productUnit" readonly aria-readonly="true"/></label>
-      </template>
-      <label v-if="section === 'skus'">Chủ hàng<select v-model="form.owner_id" required aria-label="Chủ hàng"><option value="">Chọn đối tác chủ hàng</option><option v-for="p in owners" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
-      <p v-if="section === 'skus'" class="module-note">Chủ hàng lấy từ các đại lý đang hoạt động. <RouterLink v-if="!owners.length" to="/admin/accounts?group=retailer">Khai báo đại lý trước</RouterLink></p>
+
+
       <template v-if="section === 'locations'">
         <label>Kho<select v-model="form.warehouse_id" required aria-label="Kho"><option value="">Chọn kho</option><option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option></select></label>
         <label>Mã vị trí<input v-model="form.code" required/></label>

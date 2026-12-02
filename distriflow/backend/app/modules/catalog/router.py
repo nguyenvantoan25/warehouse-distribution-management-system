@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.commands import execute
@@ -7,11 +7,20 @@ from app.modules.auth.access import require_access
 from app.modules.auth.models import User
 from app.modules.inventory.models import Warehouse
 from .models import Organization, Sku, SupplyRelationship, StorageLocation
-from .service import memberships, warehouse, org_dto, sku_dto, create_warehouse
+from .service import (
+    memberships,
+    warehouse,
+    org_dto,
+    sku_dto,
+    create_warehouse,
+    create_supply_by_code,
+    warehouse_owner_ids,
+)
 from .schemas import (
     PartnerCreate,
     SkuCreate,
     SupplyCreate,
+    SupplyCodeCreate,
     LocationCreate,
     WarehouseCreate,
 )
@@ -61,9 +70,24 @@ def create_partner(
 def skus(
     db: Session = Depends(get_db), user: User = Depends(require_access("catalog.read"))
 ):
-    query = select(Sku)
+    query = (
+        select(Sku)
+        .join(Organization, Organization.id == Sku.owner_id)
+        .where(
+            or_(
+                Organization.kind != "WAREHOUSE",
+                Sku.owner_id.in_(warehouse_owner_ids(db, user)),
+            )
+        )
+    )
     if user.role == "RETAILER_OWNER":
-        query = query.where(Sku.owner_id.in_(memberships(db, user)))
+
+        query = query.where(
+            or_(
+                Sku.owner_id.in_(memberships(db, user)),
+                Sku.owner_id.in_(warehouse_owner_ids(db, user)),
+            )
+        )
     elif user.role == "SUPPLIER":
         query = query.where(
             Sku.id.in_(
@@ -83,6 +107,13 @@ def create_sku(
     user: User = Depends(require_access("catalog.manage")),
 ):
     def apply():
+        if db.scalar(
+            select(Warehouse.owner_id).where(Warehouse.name == user.warehouse_scope)
+        ):
+            raise HTTPException(
+                409,
+                "Khai báo mã và tên sản phẩm từ phần hàng cung ứng của nhà cung cấp",
+            )
         owner = db.get(Organization, cmd.owner_id)
         if not owner or owner.kind != "RETAILER" or not owner.active:
             raise HTTPException(422, "Chủ hàng không hợp lệ")
@@ -99,7 +130,7 @@ def warehouses(
     db: Session = Depends(get_db), user: User = Depends(require_access("catalog.read"))
 ):
     return [
-        {"id": w.id, "name": w.name}
+        {"id": w.id, "name": w.name, "ownerId": w.owner_id}
         for w in db.scalars(
             select(Warehouse).where(Warehouse.name == user.warehouse_scope)
         ).all()
@@ -174,7 +205,9 @@ def create_supply(
         if (
             not supplier
             or supplier.kind != "SUPPLIER"
+            or not supplier.active
             or not owner
+            or not owner.active
             or owner.kind != "RETAILER"
             or not sku
             or sku.owner_id != owner.id
@@ -201,7 +234,16 @@ def create_supply(
 def supply_relationships(
     db: Session = Depends(get_db), user: User = Depends(require_access("catalog.read"))
 ):
-    query = select(SupplyRelationship)
+    query = (
+        select(SupplyRelationship)
+        .join(Organization, Organization.id == SupplyRelationship.owner_id)
+        .where(
+            or_(
+                Organization.kind != "WAREHOUSE",
+                SupplyRelationship.owner_id.in_(warehouse_owner_ids(db, user)),
+            )
+        )
+    )
     if user.role == "SUPPLIER":
         query = query.where(SupplyRelationship.supplier_id.in_(memberships(db, user)))
     elif user.role == "RETAILER_OWNER":
@@ -215,3 +257,22 @@ def supply_relationships(
         }
         for r in db.scalars(query).all()
     ]
+
+
+@router.post("/supply-relationships/by-code", status_code=201)
+def add_supply_by_code(
+    cmd: SupplyCodeCreate,
+    key: str | None = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_access("catalog.manage")),
+):
+    return execute(
+        db,
+        user.id,
+        key,
+        "supply.create-by-code",
+        "supply-relationships",
+        cmd.model_dump(),
+        {},
+        lambda: create_supply_by_code(db, cmd, user),
+    )

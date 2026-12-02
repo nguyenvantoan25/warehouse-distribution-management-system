@@ -1,7 +1,12 @@
 import uuid
 from fastapi import HTTPException
 from sqlalchemy import select, update
-from app.modules.catalog.models import Sku, Organization, StorageLocation
+from app.modules.catalog.models import (
+    Sku,
+    Organization,
+    StorageLocation,
+    SupplyRelationship,
+)
 from app.modules.catalog.service import (
     warehouse,
     supplier_scope,
@@ -18,11 +23,19 @@ from .models import InboundRequest, InboundLine
 
 
 def scoped(db, user):
-    query = (
-        select(InboundRequest)
-        .join(Warehouse, Warehouse.id == InboundRequest.warehouse_id)
-        .where(Warehouse.name == user.warehouse_scope)
+    query = select(InboundRequest).join(
+        Warehouse, Warehouse.id == InboundRequest.warehouse_id
     )
+    if user.role == "SUPPLIER" and not user.warehouse_scope:
+        query = query.where(
+            Warehouse.owner_id.in_(
+                select(SupplyRelationship.owner_id).where(
+                    SupplyRelationship.supplier_id.in_(memberships(db, user))
+                )
+            )
+        )
+    else:
+        query = query.where(Warehouse.name == user.warehouse_scope)
     if user.role == "SUPPLIER":
         query = query.where(InboundRequest.supplier_id.in_(memberships(db, user)))
     elif user.role == "RETAILER_OWNER":
@@ -45,6 +58,22 @@ def dto(db, request):
     lines = db.scalars(
         select(InboundLine).where(InboundLine.request_id == request.id)
     ).all()
+    assigned = {}
+    for line_id, code, quantity, quarantined in db.execute(
+        select(
+            InboundPosting.line_id,
+            StorageLocation.code,
+            InboundPosting.quantity,
+            InboundPosting.quarantined,
+        )
+        .join(BalanceLocation, BalanceLocation.balance_id == InboundPosting.balance_id)
+        .join(StorageLocation, StorageLocation.id == BalanceLocation.location_id)
+        .where(InboundPosting.line_id.in_([line.id for line in lines]))
+        .order_by(StorageLocation.code)
+    ).all():
+        assigned.setdefault(line_id, []).append(
+            {"code": code, "quantity": quantity, "quarantined": quarantined}
+        )
     return {
         "id": request.id,
         "code": request.code,
@@ -68,6 +97,9 @@ def dto(db, request):
                 "quantity": line.quantity,
                 "good": line.good,
                 "quarantined": line.quarantined,
+                "locationCode": ", ".join(p["code"] for p in assigned.get(line.id, []))
+                or None,
+                "locations": assigned.get(line.id, []),
             }
             for line in lines
         ],
@@ -75,15 +107,46 @@ def dto(db, request):
 
 
 def create(db, user, cmd):
-    warehouse(db, user, cmd.warehouse_id)
-    validate_lines(db, cmd.owner_id, cmd.lines)
+    target_warehouse = warehouse(db, user, cmd.warehouse_id)
+    owner_id = cmd.owner_id or target_warehouse.owner_id
+    if not owner_id:
+        raise HTTPException(
+            422, "Kho chưa có danh mục hàng cung ứng; admin cần khai báo sản phẩm trước"
+        )
+    if target_warehouse.owner_id and owner_id != target_warehouse.owner_id:
+        raise HTTPException(
+            422, "Phiếu nhập mới phải thuộc kho, không chọn đại lý làm chủ hàng"
+        )
+    validate_lines(db, owner_id, cmd.lines)
     supplier_scope(
-        db, user, cmd.supplier_id, cmd.owner_id, [line.sku_id for line in cmd.lines]
+        db, user, cmd.supplier_id, owner_id, [line.sku_id for line in cmd.lines]
     )
+    return persist(db, cmd, owner_id)
+
+
+def create_from_supplier(db, user, cmd):
+    from .supplier_intake import configuration
+    from .schemas import InboundCreate
+
+    supplier, target, products = configuration(db, user)
+    allowed = {sku.id for sku in products}
+    if any(line.sku_id not in allowed for line in cmd.lines):
+        raise HTTPException(403, "Mặt hàng chưa được admin cấp cho nhà cung cấp này")
+    validate_lines(db, target.owner_id, cmd.lines)
+    resolved = InboundCreate(
+        supplier_id=supplier.id,
+        warehouse_id=target.id,
+        owner_id=target.owner_id,
+        lines=cmd.lines,
+    )
+    return persist(db, resolved, target.owner_id)
+
+
+def persist(db, cmd, owner_id):
     request = InboundRequest(
         code="NK-" + uuid.uuid4().hex[:12].upper(),
         supplier_id=cmd.supplier_id,
-        owner_id=cmd.owner_id,
+        owner_id=owner_id,
         warehouse_id=cmd.warehouse_id,
     )
     db.add(request)
@@ -141,14 +204,18 @@ def receive(db, request, cmd):
 
 def putaway(db, request, cmd):
     state(request, cmd, "received")
-    location = db.get(StorageLocation, cmd.location_id)
-    if not location or location.warehouse_id != request.warehouse_id:
-        raise HTTPException(422, "Vị trí không thuộc kho kiểm nhận")
-    for line in db.scalars(
-        select(InboundLine).where(InboundLine.request_id == request.id)
-    ).all():
-        if line.good + line.quarantined == 0:
-            continue
+    from .putaway_service import lock_warehouse, plan_putaway
+
+    # All putaway writers, including legacy manual commands, serialize per warehouse.
+    lock_warehouse(db, request.warehouse_id)
+    lines = db.scalars(
+        select(InboundLine)
+        .where(InboundLine.request_id == request.id)
+        .order_by(InboundLine.sku_id, InboundLine.id)
+    ).all()
+    received = [line for line in lines if line.good + line.quarantined > 0]
+    plan = plan_putaway(db, request.warehouse_id, received, cmd.location_id)
+    for line, location, quantity, quarantined in plan:
         sku = db.get(Sku, line.sku_id)
         balance = db.scalar(
             select(InventoryBalance)
@@ -177,16 +244,16 @@ def putaway(db, request, cmd):
             update(InventoryBalance)
             .where(InventoryBalance.id == balance.id)
             .values(
-                on_hand=InventoryBalance.on_hand + line.good + line.quarantined,
-                unavailable=InventoryBalance.unavailable + line.quarantined,
+                on_hand=InventoryBalance.on_hand + quantity,
+                unavailable=InventoryBalance.unavailable + quarantined,
             )
         )
         db.add(
             InboundPosting(
                 line_id=line.id,
                 balance_id=balance.id,
-                quantity=line.good + line.quarantined,
-                quarantined=line.quarantined,
+                quantity=quantity,
+                quarantined=quarantined,
             )
         )
     request.status = "stocked"

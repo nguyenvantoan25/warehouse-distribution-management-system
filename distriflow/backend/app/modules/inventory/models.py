@@ -51,6 +51,9 @@ class Warehouse(Base):
     __tablename__ = "warehouses"
     id: Mapped[str] = mapped_column(String, primary_key=True)
     name: Mapped[str] = mapped_column(String, unique=True)
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id"), nullable=True, unique=True
+    )
 
 
 class StockReservation(Base):
@@ -91,8 +94,13 @@ class BalanceLocation(Base):
 
 class InboundPosting(Base):
     __tablename__ = "inbound_postings"
+    __table_args__ = (
+        UniqueConstraint(
+            "line_id", "balance_id", name="uq_inbound_posting_line_balance"
+        ),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
-    line_id: Mapped[str] = mapped_column(ForeignKey("inbound_lines.id"), unique=True)
+    line_id: Mapped[str] = mapped_column(ForeignKey("inbound_lines.id"))
     balance_id: Mapped[str] = mapped_column(ForeignKey("inventory_balances.id"))
     quantity: Mapped[int] = mapped_column(Integer)
     quarantined: Mapped[int] = mapped_column(Integer)

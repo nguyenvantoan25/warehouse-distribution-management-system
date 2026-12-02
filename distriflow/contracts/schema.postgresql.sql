@@ -410,4 +410,26 @@ ALTER TABLE organizations ADD COLUMN supplied_goods VARCHAR(1000);
 
 UPDATE alembic_version SET version_num='20261126_04' WHERE alembic_version.version_num = '20261126_03';
 
+-- Running upgrade 20261126_04 -> 20261128_05
+
+ALTER TABLE warehouses ADD COLUMN owner_id VARCHAR;
+
+ALTER TABLE warehouses ADD CONSTRAINT fk_warehouses_owner FOREIGN KEY(owner_id) REFERENCES organizations (id);
+
+ALTER TABLE warehouses ADD CONSTRAINT uq_warehouses_owner UNIQUE (owner_id);
+
+UPDATE alembic_version SET version_num='20261128_05' WHERE alembic_version.version_num = '20261126_04';
+
+-- Running upgrade 20261128_05 -> 20261128_06
+
+ALTER TABLE skus ADD COLUMN storage_grade INTEGER;
+
+ALTER TABLE skus ADD CONSTRAINT ck_sku_storage_grade CHECK (storage_grade BETWEEN 1 AND 5);
+
+ALTER TABLE inbound_postings DROP CONSTRAINT inbound_postings_line_id_key;
+
+ALTER TABLE inbound_postings ADD CONSTRAINT uq_inbound_posting_line_balance UNIQUE (line_id, balance_id);
+
+UPDATE alembic_version SET version_num='20261128_06' WHERE alembic_version.version_num = '20261128_05';
+
 COMMIT;

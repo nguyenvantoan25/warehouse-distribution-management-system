@@ -1,11 +1,16 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from app.core.schemas import VersionedCommand, RequestLine
 
 
 class InboundCreate(BaseModel):
     supplier_id: str
-    owner_id: str
+    owner_id: str = ""
     warehouse_id: str
+    lines: list[RequestLine] = Field(min_length=1, max_length=100)
+
+
+class SupplierInboundCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     lines: list[RequestLine] = Field(min_length=1, max_length=100)
 
 
@@ -26,4 +31,7 @@ class ReceiveCommand(VersionedCommand):
 
 
 class PutawayCommand(VersionedCommand):
-    location_id: str
+    location_id: str | None = Field(
+        default=None,
+        description="Legacy clients only; omit to allocate empty positions automatically",
+    )

@@ -7,7 +7,7 @@ erDiagram
     inbound_requests ||..o{ inbound_lines : request_id
     skus ||..o{ inbound_lines : sku_id
     inventory_balances ||..o{ inbound_postings : balance_id
-    inbound_lines ||..o| inbound_postings : line_id
+    inbound_lines ||..o{ inbound_postings : line_id
     organizations ||..o{ inbound_requests : owner_id
     organizations ||..o{ inbound_requests : supplier_id
     warehouses ||..o{ inbound_requests : warehouse_id
@@ -39,6 +39,7 @@ erDiagram
     organizations ||..o{ supply_relationships : owner_id
     skus ||..o{ supply_relationships : sku_id
     organizations ||..o{ supply_relationships : supplier_id
+    organizations |o..o| warehouses : owner_id
     access_sessions {
         varchar token_hash PK
         varchar user_id FK
@@ -100,7 +101,7 @@ erDiagram
     }
     inbound_postings {
         varchar id PK
-        varchar line_id FK, UK
+        varchar line_id FK
         varchar balance_id FK
         integer quantity
         integer quarantined
@@ -207,6 +208,7 @@ erDiagram
         varchar name
         varchar base_unit
         varchar owner_id FK
+        integer storage_grade
     }
     stock_movements {
         varchar id PK
@@ -251,4 +253,5 @@ erDiagram
     warehouses {
         varchar id PK
         varchar name UK
+        varchar owner_id FK, UK
     }

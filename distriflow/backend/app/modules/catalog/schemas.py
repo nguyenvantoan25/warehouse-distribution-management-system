@@ -24,6 +24,14 @@ class SupplyCreate(CatalogCommand):
     sku_id: str
 
 
+class SupplyCodeCreate(CatalogCommand):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    supplier_id: str = Field(min_length=1)
+    sku_code: str = Field(min_length=1, max_length=60)
+    product_name: str | None = Field(default=None, min_length=2, max_length=150)
+    storage_grade: int | None = Field(default=None, ge=1, le=5, strict=True)
+
+
 class LocationCreate(CatalogCommand):
     warehouse_id: str
     code: str = Field(min_length=1, max_length=40)

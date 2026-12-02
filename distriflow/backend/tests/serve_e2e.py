@@ -49,14 +49,21 @@ with SessionLocal() as db:
         ]
     )
     db.flush()
+    warehouse_owner = models.Organization(
+        id="e2e-warehouse-owner", name="Kho kiểm thử", kind="WAREHOUSE"
+    )
+    db.add(warehouse_owner)
+    db.flush()
+    db.get(models.Warehouse, "e2e-wh").owner_id = warehouse_owner.id
     db.add_all(
         [
             models.Sku(
                 id="e2e-sku",
                 code="E2E-SKU",
+                storage_grade=5,
                 name="Hàng kiểm thử",
-                base_unit="chiếc",
-                owner_id="e2e-owner",
+                base_unit="Thùng",
+                owner_id="e2e-warehouse-owner",
             ),
             models.StorageLocation(
                 id="e2e-location", warehouse_id="e2e-wh", code="TEST-A01"
@@ -72,7 +79,9 @@ with SessionLocal() as db:
     db.flush()
     db.add(
         models.SupplyRelationship(
-            supplier_id="e2e-supplier-org", owner_id="e2e-owner", sku_id="e2e-sku"
+            supplier_id="e2e-supplier-org",
+            owner_id="e2e-warehouse-owner",
+            sku_id="e2e-sku",
         )
     )
     db.commit()

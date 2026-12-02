@@ -1,8 +1,8 @@
 {
-  "observedAt": "2026-11-26T04:04:07.850583+00:00",
+  "observedAt": "2026-11-28T08:34:36.307814+00:00",
   "database": "postgresql",
   "schema": "public",
-  "revision": "20261126_04",
+  "revision": "20261128_06",
   "tables": [
     {
       "name": "access_sessions",
@@ -737,21 +737,23 @@
       "uniqueConstraints": [
         {
           "column_names": [
-            "line_id"
+            "line_id",
+            "balance_id"
           ],
-          "name": "inbound_postings_line_id_key",
+          "name": "uq_inbound_posting_line_balance",
           "comment": null
         }
       ],
       "checkConstraints": [],
       "indexes": [
         {
-          "name": "inbound_postings_line_id_key",
+          "name": "uq_inbound_posting_line_balance",
           "unique": true,
           "column_names": [
-            "line_id"
+            "line_id",
+            "balance_id"
           ],
-          "duplicates_constraint": "inbound_postings_line_id_key",
+          "duplicates_constraint": "uq_inbound_posting_line_balance",
           "include_columns": [],
           "dialect_options": {
             "postgresql_include": []
@@ -1246,6 +1248,12 @@
           "name": "state",
           "type": "VARCHAR",
           "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "storage_grade",
+          "type": "INTEGER",
+          "nullable": true,
           "serverDefault": null
         }
       ],
@@ -2072,7 +2080,13 @@
           "comment": null
         }
       ],
-      "checkConstraints": [],
+      "checkConstraints": [
+        {
+          "name": "ck_sku_storage_grade",
+          "sqltext": "storage_grade >= 1 AND storage_grade <= 5",
+          "comment": null
+        }
+      ],
       "indexes": [
         {
           "name": "ix_skus_owner_id",
@@ -2199,6 +2213,12 @@
           "name": "state",
           "type": "VARCHAR",
           "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "owner_id",
+          "type": "VARCHAR",
+          "nullable": true,
           "serverDefault": null
         }
       ],
@@ -2628,8 +2648,29 @@
         "name": "warehouses_pkey",
         "comment": null
       },
-      "foreignKeys": [],
+      "foreignKeys": [
+        {
+          "name": "fk_warehouses_owner",
+          "constrained_columns": [
+            "owner_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "organizations",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        }
+      ],
       "uniqueConstraints": [
+        {
+          "column_names": [
+            "owner_id"
+          ],
+          "name": "uq_warehouses_owner",
+          "comment": null
+        },
         {
           "column_names": [
             "name"
@@ -2640,6 +2681,18 @@
       ],
       "checkConstraints": [],
       "indexes": [
+        {
+          "name": "uq_warehouses_owner",
+          "unique": true,
+          "column_names": [
+            "owner_id"
+          ],
+          "duplicates_constraint": "uq_warehouses_owner",
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
         {
           "name": "warehouses_name_key",
           "unique": true,

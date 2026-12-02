@@ -18,7 +18,6 @@ ROLE_ACCESS = {
         "catalog.read",
         "catalog.manage",
         "inbound.read",
-        "inbound.create",
         "inbound.manage",
         "outbound.read",
         "outbound.create",
