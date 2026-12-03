@@ -68,6 +68,10 @@ with SessionLocal() as db:
             models.StorageLocation(
                 id="e2e-location", warehouse_id="e2e-wh", code="TEST-A01"
             ),
+            models.Sku(
+                id="e2e-second", code="E2E-SECOND", name="Thùng hàng thứ hai",
+                base_unit="Thùng", storage_grade=4, owner_id="e2e-warehouse-owner",
+            ),
             models.PartnerMembership(
                 user_id="e2e-supplier", organization_id="e2e-supplier-org"
             ),
@@ -84,6 +88,7 @@ with SessionLocal() as db:
             sku_id="e2e-sku",
         )
     )
+    db.add(models.SupplyRelationship(supplier_id="e2e-supplier-org", owner_id="e2e-warehouse-owner", sku_id="e2e-second"))
     db.commit()
 
 if __name__ == "__main__":

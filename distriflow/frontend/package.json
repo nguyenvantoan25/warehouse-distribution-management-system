@@ -10,6 +10,8 @@
     "test:unit": "vitest run tests/unit",
     "test:e2e": "playwright test",
     "test:modules": "playwright test --config playwright.modules.config.ts",
+    "test:brand": "playwright test --config playwright.brand.config.ts",
+    "test:feedback": "playwright test --config playwright.feedback.config.ts",
     "lint": "eslint ."
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { useNotice } from '../../shared/feedback/notifications'
 import { ref, computed, onMounted } from 'vue'
 import { api } from '../../shared/api/client'
 import type { Task } from '../../shared/types/domain'
@@ -5,7 +6,7 @@ import type { Task } from '../../shared/types/domain'
 export function useOperations() {
   const tasks = ref<Task[]>([])
   const loading = ref(true)
-  const error = ref('')
+  const error = useNotice('error')
   async function load() {
     loading.value = true; error.value = ''
     try { tasks.value = await api<Task[]>('/pickup-tasks') }

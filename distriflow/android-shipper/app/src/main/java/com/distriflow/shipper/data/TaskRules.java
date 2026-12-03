@@ -12,4 +12,19 @@ public final class TaskRules {
     public static boolean canConfirm(String status, boolean accepted, boolean arrived, List<String> packages, Set<String> scanned) {
         return canScan(status, accepted, arrived) && !packages.isEmpty() && scanned.equals(new HashSet<>(packages));
     }
+    public static String statusLabel(String status, boolean accepted, boolean arrived) {
+        switch (status) {
+            case "handed_over": return "Đã bàn giao";
+            case "pending_confirmations": return "Chờ kho xác nhận";
+            case "ready_for_handover": return !accepted ? "Chờ nhận nhiệm vụ" : !arrived ? "Đã nhận nhiệm vụ" : "Đang đối chiếu kiện";
+            default: return "Trạng thái chưa hỗ trợ — tải lại từ máy chủ";
+        }
+    }
+    public static String scanIssue(String code, List<String> packages, Set<String> scanned) {
+        if (code == null || code.trim().isEmpty()) return "Nhập mã trên kiện.";
+        if (code.trim().length() > 80) return "Mã kiện quá dài (tối đa 80 ký tự).";
+        if (!packages.contains(code.trim())) return "Mã không thuộc nhiệm vụ này; tiến độ không thay đổi.";
+        if (scanned.contains(code.trim())) return "Kiện đã được đối chiếu; tiến độ không thay đổi.";
+        return "";
+    }
 }

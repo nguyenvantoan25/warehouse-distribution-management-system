@@ -14,6 +14,11 @@ def status():
             for table in Base.metadata.sorted_tables
         }
         revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
+        sample_batches = connection.scalar(
+            select(func.count())
+            .select_from(models.AuditLog)
+            .where(models.AuditLog.action == "sample.inventory.install")
+        )
         version = (
             connection.scalar(text("SELECT version()"))
             if engine.dialect.name == "postgresql"
@@ -25,7 +30,12 @@ def status():
         "serverVersion": version,
         "schemaRevision": revision,
         "rowCounts": counts,
-        "businessDataPolicy": "No demo business data imported; accounts only from existing local authentication store.",
+        "sampleInventoryBatchCount": sample_batches,
+        "businessDataPolicy": (
+            "User-authorized sample inventory is present (MAU-* SKUs, names and receipts marked sample); not actual business stock."
+            if sample_batches
+            else "No demo business data imported; accounts only from existing local authentication store."
+        ),
     }
 
 

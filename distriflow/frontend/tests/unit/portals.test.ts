@@ -6,7 +6,7 @@ describe('portal boundaries', () => {
     ['WAREHOUSE_ADMIN', '/admin/dashboard'],
     ['DISPATCH_MANAGER', '/admin/dashboard'],
     ['SUPPLIER', '/supplier/inbounds'],
-    ['RETAILER_OWNER', '/retailer/outbounds'],
+    ['RETAILER_OWNER', '/retailer/inventory'],
     ['SHIPPER', '/shipper/tasks'],
     ['UNKNOWN', '/forbidden'],
     [undefined, '/forbidden'],

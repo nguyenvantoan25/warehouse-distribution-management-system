@@ -12,7 +12,7 @@ export function belongsToPortal(role: string, portal: Portal): boolean {
 export function roleHome(role?: string): string {
   if (role && belongsToPortal(role, 'operations')) return '/admin/dashboard'
   if (role === 'SUPPLIER') return '/supplier/inbounds'
-  if (role === 'RETAILER_OWNER') return '/retailer/outbounds'
+  if (role === 'RETAILER_OWNER') return '/retailer/inventory'
   if (role === 'SHIPPER') return '/shipper/tasks'
   return '/forbidden'
 }

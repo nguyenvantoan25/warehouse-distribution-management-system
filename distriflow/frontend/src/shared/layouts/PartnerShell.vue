@@ -13,6 +13,7 @@ const navigation = computed(() => props.navigation.filter(item => can(item.permi
 const open = ref(false)
 const router = useRouter()
 async function leave() { await logout(); await router.replace('/login') }
+import NotificationBell from '../components/NotificationBell.vue'
 </script>
 <template>
   <div class="ops-shell" :class="{ 'sidebar-open': open }">
@@ -36,8 +37,8 @@ async function leave() { await logout(); await router.replace('/login') }
     <div class="ops-workspace">
       <header class="ops-topbar">
         <button class="ops-icon-button ops-mobile-menu" aria-label="Mở menu" @click="open = true"><Menu :size="20"/></button>
-        <div class="ops-header-title"><p>DistriFlow / {{ roleLabel }}</p><h1>{{ title }}</h1></div>
-        <button class="ops-button secondary" @click="leave"><LogOut :size="15"/> Đăng xuất</button>
+        <div class="ops-header-title"><p>TTH Logistics / {{ roleLabel }}</p><h1>{{ title }}</h1></div>
+        <NotificationBell/><button class="ops-button secondary" @click="leave"><LogOut :size="15"/> Đăng xuất</button>
       </header>
       <main class="ops-main"><RouterView/></main>
     </div>

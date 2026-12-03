@@ -7,8 +7,8 @@ import { coordinateKey, matchesRack, rackStatusLabels, suggestedCode } from './r
 const data = ref<RackMap | null>(null)
 const loading = ref(false)
 const saving = ref(false)
-const error = ref('')
-const notice = ref('')
+const error = useNotice('error')
+const notice = useNotice()
 const row = ref(1)
 const search = ref('')
 const status = ref('')
@@ -42,7 +42,7 @@ async function load() {
 }
 async function initialize() {
   if (!data.value?.warehouse || saving.value) return
-  if (!window.confirm('Khai báo đủ 800 vị trí kệ đơn (8 hàng × 10 tầng × 10 cột) trong kho này? Không tạo hàng tồn và không ghi đè vị trí cũ.')) return
+  if (!await confirmAction('Khai báo đủ 800 vị trí kệ đơn (8 hàng × 10 tầng × 10 cột) trong kho này? Không tạo hàng tồn và không ghi đè vị trí cũ.')) return
   saving.value = true; error.value = ''; notice.value = ''
   try {
     const result = await initializeRacks(data.value.warehouse.id)
@@ -52,20 +52,22 @@ async function initialize() {
   finally { saving.value = false }
 }
 onMounted(load)
+import { useNotice } from '../../shared/feedback/notifications'
+import { confirmAction } from '../../shared/feedback/confirm'
 </script>
 
 <template>
   <section class="rack-map" aria-label="Bản đồ vị trí kệ đơn">
     <div class="ops-panel rack-intro">
       <div class="rack-heading">
-        <div><h2><Layers :size="20"/> Bản đồ kệ kệ đơn</h2><p>{{ data?.warehouse?.name ?? 'Kho trong phạm vi tài khoản' }} · 800 vị trí lưu hàng · Kho thủ công</p></div>
+        <div><h2><Layers :size="20"/> Bản đồ kệ đơn</h2><p>{{ data?.warehouse?.name ?? 'Kho trong phạm vi tài khoản' }} · 800 vị trí lưu hàng · Kho thủ công</p></div>
         <button class="ops-button secondary" :disabled="loading || saving" @click="load"><RefreshCw :size="15"/> Tải lại bản đồ</button>
       </div>
       <p class="rack-disclaimer"><Info :size="17"/> Sơ đồ logic: 8 hàng × 10 tầng × 10 cột, mỗi ô là một vị trí độc lập. Chưa có kích thước và lối đi thực tế.</p>
     </div>
     <p v-if="error" class="ops-alert" role="alert">{{ error }}</p>
     <p v-if="notice" class="ops-alert" role="status">{{ notice }}</p>
-    <p v-if="loading" class="ops-loading">Đang tải vị trí và số dư từ cơ sở dữ liệu…</p>
+    <p v-if="loading" class="ops-loading">Đang tải vị trí…</p>
     <template v-else-if="data">
       <div v-if="configured < data.layout.totalPositions" class="ops-panel rack-setup">
         <div><h3>{{ configured }} / {{ data.layout.totalPositions }} vị trí đã khai báo</h3><p>Ô nét đứt chỉ là tọa độ dự kiến, chưa phải vị trí trong cơ sở dữ liệu.</p></div>
@@ -117,7 +119,7 @@ onMounted(load)
               <h4>{{ item.skuCode }} · {{ item.skuName }}</h4><p>{{ item.ownerName }}</p>
               <dl><div><dt>Tồn ghi sổ</dt><dd>{{ item.onHand }} {{ item.unit }}</dd></div><div><dt>Khả dụng</dt><dd>{{ item.available }} {{ item.unit }}</dd></div><div><dt>Đã giữ</dt><dd>{{ item.reserved }} {{ item.unit }}</dd></div><div><dt>Không khả dụng</dt><dd>{{ item.unavailable }} {{ item.unit }}</dd></div></dl>
             </article>
-            <p v-if="!selected.items.length" class="rack-hint">Chưa có số dư dương ghi nhận ở vị trí này. Chọn vị trí khi cất hàng trong luồng nhập kho để ghi nhận tồn.</p>
+            <p v-if="!selected.items.length" class="rack-hint">Vị trí chưa ghi nhận hàng. Hệ thống phân bổ vị trí khi xác nhận nhập kho.</p>
           </template>
           <template v-else-if="selectedKey"><h3>Vị trí chưa khai báo</h3><p>Ô này chỉ là tọa độ dự kiến. Chưa có ID vị trí hoặc tồn kho trong cơ sở dữ liệu.</p></template>
           <template v-else><p class="rack-eyebrow">CHI TIẾT VỊ TRÍ</p><h3>Chọn một ô kệ</h3><p>Xem hàng, tầng, cột và từng dòng tồn được ghi nhận.</p></template>

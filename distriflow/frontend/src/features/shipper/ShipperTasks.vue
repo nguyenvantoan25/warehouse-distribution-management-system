@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError } from '../../shared/api/client'
 import { getMyTasks, taskCommand } from './api'
@@ -14,9 +14,10 @@ const tasks = ref<Task[]>([])
 const activeId = ref('')
 const active = computed(() => tasks.value.find(task => task.id === activeId.value) ?? null)
 const scanCode = ref('')
-const message = ref('')
+const message = useNotice()
 const busy = ref(false)
 const loading = ref(true)
+const loadFailed = ref(false)
 const tab = ref('Nhiệm vụ')
 const tabs = ['Nhiệm vụ', 'Quét mã', 'Lịch sử', 'Tài khoản']
 const tabIcons = [ClipboardList, QrCode, History, UserRound]
@@ -25,15 +26,16 @@ const history = computed(() => tasks.value.filter(task => task.status === 'hande
 const permissions = { respond: 'tasks.respond', arrive: 'tasks.arrive', scan: 'packages.scan', 'shipper-confirm': 'handover.receive' }
 async function load() {
   loading.value = true
+  loadFailed.value = false
   try {
     tasks.value = await getMyTasks()
     if (!tasks.value.some(task => task.id === activeId.value)) activeId.value = tasks.value[0]?.id ?? ''
     message.value = ''
-  } catch (error) { message.value = error instanceof Error ? error.message : 'Không thể tải nhiệm vụ' }
+  } catch (error) { loadFailed.value = true; message.value = error instanceof Error ? error.message : 'Không thể tải nhiệm vụ' }
   finally { loading.value = false }
 }
 async function command(action: keyof typeof permissions, payload: Record<string, unknown> = {}) {
-  if (!active.value || busy.value || !can(permissions[action])) return
+  if (!active.value || busy.value || loadFailed.value || !can(permissions[action])) return
   busy.value = true; message.value = 'Đang kiểm tra với máy chủ…'
   try {
     const task = await taskCommand(active.value.id, action, { version: active.value.version, ...payload })
@@ -45,25 +47,35 @@ async function command(action: keyof typeof permissions, payload: Record<string,
 }
 async function leave() { await logout(); await router.replace('/login') }
 onMounted(load)
+import { useNotice } from '../../shared/feedback/notifications'
+import NotificationBell from '../../shared/components/NotificationBell.vue'
+import PaginationBar from '../../shared/components/PaginationBar.vue'
+import { usePagination } from '../../shared/composables/usePagination'
+const { items: historyRows, page: historyPage, pageSize: historySize } = usePagination(history)
+const { items: taskRows, page: taskPage, pageSize: taskSize } = usePagination(tasks)
+watch([taskPage, taskSize], () => { activeId.value = taskRows.value[0]?.id ?? '' })
 </script>
 <template>
   <main class="mobile-shell">
-    <header class="shipper-topbar"><DistriFlowLogo dark/><span class="shipper-avatar">{{ auth.user?.username.slice(0,2).toUpperCase() }}</span></header>
+    <header class="shipper-topbar"><DistriFlowLogo dark/><NotificationBell/><span class="shipper-avatar">{{ auth.user?.username.slice(0,2).toUpperCase() }}</span></header>
     <div class="shipper-page-heading"><div><p>Chào {{ auth.user?.username }},</p><h1>{{ tab }}</h1></div><button class="shipper-refresh" :disabled="loading || busy" aria-label="Tải lại nhiệm vụ" @click="load"><RefreshCw :size="18"/></button></div>
     <p v-if="message" class="notice" role="status">{{ message }}</p>
     <p v-if="loading">Đang tải dữ liệu…</p>
     <section v-else-if="tab === 'Tài khoản'" class="task">
       <h2>{{ auth.user?.username }}</h2><p>{{ auth.user?.role }}</p><button @click="leave">Đăng xuất</button>
     </section>
+    <section v-else-if="loadFailed" class="task"><h2>Chưa tải được nhiệm vụ</h2><p>Hãy tải lại trước khi tiếp tục xử lý.</p></section>
     <section v-else-if="tab === 'Lịch sử'" class="task">
       <p v-if="!history.length">Chưa có nhiệm vụ đã bàn giao.</p>
-      <p v-for="task in history" :key="task.id">{{ task.code }} · <StatusBadge :status="task.status" /></p>
+      <p v-for="task in historyRows" :key="task.id">{{ task.code }} · <StatusBadge :status="task.status" /></p>
+      <PaginationBar v-model:page="historyPage" v-model:page-size="historySize" :total="history.length" label="lịch sử nhiệm vụ"/>
     </section>
     <template v-else>
       <label v-if="tasks.length" for="task">Nhiệm vụ được phân công</label>
       <select v-if="tasks.length" id="task" v-model="activeId" :disabled="busy">
-        <option v-for="task in tasks" :key="task.id" :value="task.id">{{ task.code }}</option>
+        <option v-for="task in taskRows" :key="task.id" :value="task.id">{{ task.code }}</option>
       </select>
+      <PaginationBar v-model:page="taskPage" v-model:page-size="taskSize" :total="tasks.length" label="nhiệm vụ" :disabled="busy || loading"/>
       <section v-if="active" class="task">
         <div class="row"><div><small>{{ active.code }}</small><h2>{{ active.warehouseName }}</h2></div><StatusBadge :status="active.status" /></div>
         <p>{{ active.packages.length }} kiện cần đối chiếu tại kho.</p>

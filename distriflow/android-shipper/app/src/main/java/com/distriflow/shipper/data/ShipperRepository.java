@@ -40,15 +40,34 @@ public final class ShipperRepository {
         catch (JSONException e) { throw new IOException("Máy chủ trả danh sách không hợp lệ."); }
     }
 
+    public JSONObject receipt(String id) throws Exception {
+        return object(api.request("GET", "/pickup-tasks/" + encode(id) + "/receipt", null, null));
+    }
+
+    public boolean can(String access) {
+        JSONArray permissions = profile == null ? null : profile.optJSONArray("access");
+        if (permissions != null) for (int i=0; i<permissions.length(); i++) if (access.equals(permissions.optString(i))) return true;
+        return false;
+    }
+
     public JSONObject act(String id, String action, JSONObject body) throws Exception {
         if (pending != null) throw new IllegalStateException("Còn một lệnh chưa rõ kết quả. Hãy thử lại lệnh đó trước.");
         if (!action.matches("respond|arrive|scan|shipper-confirm")) throw new IllegalArgumentException("Thao tác không hợp lệ");
-        pending = new Pending("/pickup-tasks/" + URLEncoder.encode(id, StandardCharsets.UTF_8.name()) + "/" + action, body.toString());
-        return retry();
+        pending = new Pending("/pickup-tasks/" + encode(id) + "/" + action, body.toString());
+        return submitPending();
     }
 
     public JSONObject retry() throws Exception {
         if (pending == null) throw new IllegalStateException("Không có lệnh chờ.");
+        // Read the current assignment first on reconnect. Never replace a pending command's version/body/key.
+        String taskPath = pending.path.substring(0, pending.path.lastIndexOf('/'));
+        JSONObject current = object(api.request("GET", taskPath, null, null));
+        JSONObject result = submitPending();
+        // A replay can contain an older saved response, e.g. the warehouse has since completed handover.
+        return current.optInt("version") >= result.optInt("version") ? current : result;
+    }
+
+    private JSONObject submitPending() throws Exception {
         try {
             JSONObject result = object(api.request("POST", pending.path, pending.body, pending.key));
             pending = null;
@@ -64,6 +83,8 @@ public final class ShipperRepository {
         finally { clear(); }
     }
     public void clear() { api.clear(); profile=null; pending=null; }
+
+    private String encode(String value) throws java.io.UnsupportedEncodingException { return URLEncoder.encode(value, StandardCharsets.UTF_8.name()); }
 
     private JSONObject object(String value) throws IOException {
         try { return new JSONObject(value); }

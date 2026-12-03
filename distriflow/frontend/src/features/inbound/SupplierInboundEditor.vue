@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useNotice } from '../../shared/feedback/notifications'
+
 import { onMounted, ref } from 'vue'
 import { Plus, Trash2, X } from 'lucide-vue-next'
 import { getSupplierIntake, submitSupplierIntake, type SupplierProduct } from './api'
 const emit = defineEmits<{ saved: [id: string]; close: [] }>()
-const products = ref<SupplierProduct[]>([]); const loading = ref(true); const busy = ref(false); const error = ref('')
+const products = ref<SupplierProduct[]>([]); const loading = ref(true); const busy = ref(false); const error = useNotice('error')
 const lines = ref([{ sku_id: '', quantity: 1 }])
 async function load() { loading.value = true; error.value = ''; try { products.value = (await getSupplierIntake()).products } catch(e) { error.value = e instanceof Error ? e.message : 'Không tải được hàng cung ứng' } finally { loading.value = false } }
 async function save() {
@@ -23,7 +25,7 @@ onMounted(load)
       <div class="ops-panel-heading"><h2>Tạo yêu cầu nhập kho</h2><button type="button" class="ops-icon-button" aria-label="Đóng" :disabled="busy" @click="emit('close')"><X :size="19"/></button></div>
       <div class="module-editor-body">
         <p v-if="error" class="ops-alert error" role="alert">{{ error }}</p>
-        <p v-if="loading" class="ops-loading">Đang tải mặt hàng do admin khai báo…</p>
+        <p v-if="loading" class="ops-loading">Đang tải sản phẩm…</p>
         <template v-else>
           <div class="module-line-head"><h2>Chi tiết hàng hóa</h2><button type="button" class="ops-button secondary" :disabled="busy || !products.length" @click="lines.push({ sku_id: '', quantity: 1 })"><Plus :size="14"/> Thêm dòng</button></div>
           <div v-for="(line,index) in lines" :key="index" class="module-request-line">
@@ -32,7 +34,7 @@ onMounted(load)
             <button type="button" class="ops-icon-button" :aria-label="`Xóa dòng ${index+1}`" :disabled="busy || lines.length === 1" @click="lines.splice(index,1)"><Trash2 :size="16"/></button>
           </div>
           <p v-if="!products.length && !error" class="module-note">Chưa có mặt hàng được cấp. Admin cần khai báo hàng cung ứng cho tài khoản này.</p>
-          <p class="module-note">Thông tin nhà cung cấp và kho nhận được lấy tự động từ cấu hình admin. Phiếu sẽ gửi đến kho để duyệt, chưa tăng tồn.</p>
+          <p class="module-note">Phiếu được gửi đến kho để duyệt. Tồn kho cập nhật sau kiểm nhận và nhập kho.</p>
           <button v-if="error || !products.length" type="button" class="ops-button secondary" :disabled="busy" @click="load">Tải lại danh sách hàng</button>
         </template>
       </div>

@@ -12,12 +12,18 @@ Mật khẩu/tài khoản không nằm trong APK. App không tự tạo nhiệm 
 
 - Cấu hình địa chỉ máy chủ trước đăng nhập.
 - Đăng nhập shipper bằng endpoint riêng; admin/dispatch/supplier/retailer bị từ chối trước khi tạo session.
-- Danh sách nhiệm vụ được phân cho chính tài khoản, nhận nhiệm vụ, báo đến kho.
-- Xem kiện và tiến độ đối chiếu từ máy chủ; nhập mã/đầu đọc bàn phím, xác nhận nhận hàng khi đủ mã.
-- Chờ kho xác nhận; xem nhiệm vụ hoàn tất trong Lịch sử, xem tài khoản và đăng xuất.
+- Bốn tab riêng: **Nhiệm vụ | Quét mã | Lịch sử | Tài khoản**. Chuông tải lại việc cần làm từ API, không giả lập push hoặc số chưa đọc.
+- Danh sách nhiệm vụ được phân cho chính tài khoản; nhận nhiệm vụ có xác nhận, báo đến kho (tự khai báo, không phải GPS).
+- Quét QR/mã vạch bằng camera qua Google Code Scanner, nhập mã/đầu đọc bàn phím dự phòng. Chọn nhiệm vụ đã nhận và đã đến kho trước khi mở quét.
+- Xem tiến độ từ máy chủ, mã sai/trùng không tăng tiến độ; xác nhận nhận hàng chỉ khi đủ kiện và có quyền.
+- Chờ kho xác nhận; xem nhiệm vụ hoàn tất trong Lịch sử và **biên nhận chính thức** qua API: mã biên nhận, hai xác nhận, danh sách kiện, SKU/số lượng đã ghi xuất.
 - Gửi version, CSRF và Idempotency-Key; lỗi mạng/5xx giữ nguyên body và key của lệnh để thử lại. Không tự báo thành công khi mất kết nối.
 
-Chưa tích hợp camera QR/barcode, push notification, GPS hoặc hàng đợi offline bền vững. Mất mạng không thể xác nhận hàng. Đóng app có thể mất phiên/lệnh chờ trong RAM: đăng nhập lại và tải trạng thái máy chủ trước khi tiếp tục.
+Camera cần Google Play services và mô-đun scanner; lần đầu có thể cần mạng để tải mô-đun. Thiết bị không hỗ trợ/camera lỗi có thể nhập mã thủ công. Mã quét không tự mở URL hoặc cấp quyền; vẫn gửi mã và phiên lên API để kiểm tra. Tích hợp theo [hướng dẫn chính thức Google](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), dependency pin `16.1.0`.
+
+Chưa có push notification, GPS hoặc hàng đợi offline bền vững. API hiện chưa hỗ trợ đầy đủ **từ chối nhiệm vụ có lý do, báo sự cố/ảnh, xử lý sai lệch**; ứng dụng không đặt nút báo thành công giả. Khi thiếu/sai/hỏng kiện phải dừng và liên hệ kho, không xác nhận nhận đủ.
+
+Mất mạng khóa thao tác mới; cần tải lại dữ liệu hoặc thử lại lệnh đang chờ. Retry đọc trạng thái máy chủ trước, rồi gửi nguyên body/version/Idempotency-Key. Không xác nhận offline. Đóng app có thể mất phiên/lệnh chờ trong RAM: đăng nhập lại và tải trạng thái máy chủ trước khi tiếp tục. Chỉ đọc biên nhận sau khi server chốt, không suy diễn đã giao tới đại lý.
 
 ## Cài lên điện thoại qua USB
 
@@ -67,7 +73,10 @@ android-shipper/
     data/ShipperRepository.java        Đăng nhập, tasks, lệnh, retry
     data/TaskRules.java                Điều kiện đối chiếu/xác nhận
     ui/MainActivity.java               Màn hình native và thao tác nền
+    ui/PackageScanner.java             Camera QR/barcode và fallback lỗi
+    ui/ReceiptDialog.java              Chứng từ chính thức chỉ đọc
   app/src/test/                       Kiểm thử URL và rule kiện
+  app/src/androidTest/                Kiểm thử native HTTP với API fixture riêng
   app/src/debug/AndroidManifest.xml    HTTP nội bộ cho bản test
   app/src/main/AndroidManifest.xml     Release mặc định chặn cleartext
   gradle/wrapper/                      Gradle wrapper
@@ -84,12 +93,48 @@ Mở folder này bằng Android Studio hoặc cấu hình `local.properties` v�
 cd distriflow/android-shipper
 .\build.ps1
 # Hoặc:
-.\gradlew.bat assembleDebug testDebugUnitTest
+.\gradlew.bat assembleDebug testDebugUnitTest lintDebug assembleDebugAndroidTest
 ```
 
 APK gốc: `app/build/outputs/apk/debug/app-debug.apk`. Script chép sang `distriflow/artifacts/DistriFlow-Shipper-debug.apk` và in SHA-256. Bản release cần keystore/chữ ký do chủ dự án quản lý; không tự tạo hoặc nhúng khóa release.
 
 Thông tin file/checksum bản đã build: [shipper-build.json](../artifacts/shipper-build.json). APK là build artifact và đã loại khỏi Git; source Android/Gradle wrapper vẫn nằm trong project để build lại.
+
+Nếu PowerShell chặn script, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1` cho tiến trình build này; không đổi execution policy toàn máy.
+
+## Kiểm thử native API trên thiết bị riêng
+
+Không chạy test này trên API PostgreSQL sử dụng. Khởi động fixture SQLite riêng (mỗi lần là database kiểm thử mới):
+
+```powershell
+cd distriflow/backend
+python -m tests.serve_android_e2e
+# API kiểm thử: http://127.0.0.1:8002
+```
+
+Ở terminal khác, chọn đúng thiết bị giả lập/thiết bị dành cho kiểm thử:
+
+```powershell
+adb -s SERIAL_TEST reverse tcp:8002 tcp:8002
+cd distriflow/android-shipper
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+Test `ShipperApiDeviceTest` chỉ dùng tài khoản/ID fixture `e2e-*`, kiểm tra nhận việc → đến kho → mã sai/đúng → chờ kho → kho xác nhận → xem biên nhận; không dùng mật khẩu tài khoản local thật. Chạy một thiết bị mỗi lần và khởi động lại fixture trước mỗi lượt test.
+
+## Cập nhật 02/12/2026 — 0.2.0-debug
+
+Đã chuẩn hóa màu theo đặc tả `Agents`, tab quét chọn nhiệm vụ hợp lệ, nhãn trạng thái không suy diễn unknown thành sẵn sàng; kiểm tra quyền từng nút theo profile API, khóa thay đổi khi chưa rõ kết quả/lỗi dữ liệu. Có xác nhận trước nhận việc/đóng app, camera và biên nhận tách file.
+
+Mức kiểm chứng bản mới được ghi trong báo cáo gốc mục 27 và metadata artifact. **Chưa kiểm chứng camera/UI trên điện thoại thật**; có test native API để chạy khi kết nối thiết bị kiểm thử. Không coi việc build APK là bằng chứng đã nghiệm thu UI/camera trên thiết bị.
+
+### Nhận diện TTH Logistics — 0.2.1-debug
+
+Logo người dùng cung cấp đã được sao chép nguyên bản vào `app/src/main/res/drawable-nodpi/logo_tth.png`, dùng cho header và icon ứng dụng. Tên hiển thị mới là **TTH Logistics Shipper (Test)**; package ID và đường dẫn APK giữ nguyên để cập nhật bằng `adb install -r`. VersionCode tăng lên 3. Build, Android lint và 23 JVM tests đạt; chưa kiểm chứng hiển thị launcher/icon trên điện thoại thật.
+
+### Rút gọn giao diện — 0.2.2-debug
+
+Đã thay logo không có dòng tên cá nhân; bỏ lời giới thiệu và mô tả kỹ thuật dư thừa. Tên hiển thị là **TTH Logistics Shipper**, versionCode 4; đây vẫn là APK debug dùng nội bộ, không phải bản release production. Cảnh báo chưa đồng bộ, phiên đăng nhập và điều kiện xác nhận vẫn giữ. Chưa nghiệm thu UI trên điện thoại thật.
 
 ## Mức kiểm chứng ngày 26/11/2026
 
@@ -98,3 +143,11 @@ Thông tin file/checksum bản đã build: [shipper-build.json](../artifacts/shi
 - 23 backend tests đạt, bao gồm 3 test dành cho đăng nhập Android, CSRF và own-task scope.
 - Đã thử khởi động giả lập riêng, nhưng ADB còn offline; đã dừng giả lập và API test. **Chưa xác nhận luồng UI end-to-end trên Android, chưa kiểm thử điện thoại thật.**
 - API dành cho fixture Android dùng SQLite riêng (`tests/serve_android_e2e.py`), không ghi dữ liệu test vào PostgreSQL sử dụng.
+
+## Phân trang và phản hồi — 0.3.0-debug
+
+VersionCode 5 bổ sung phân trang nhiệm vụ/lịch sử 10/20/50 dòng, giữ trang theo tab,
+tự lùi trang nếu dữ liệu giảm. Thành công có Toast; lỗi có dialog và vẫn giữ nội dung
+chưa đồng bộ. Không thêm push hoặc ghi dữ liệu test vào kho. `PageWindow` có 6 unit test
+biên, nâng tổng JVM tests lên 29. Build/app test APK/lint đạt ngày 02/12/2026; chưa kiểm
+tra UI/camera trên thiết bị Android. APK và checksum ở `../artifacts/`.

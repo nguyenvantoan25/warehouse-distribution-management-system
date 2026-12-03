@@ -10,11 +10,11 @@ import StatusBadge from '../../shared/components/StatusBadge.vue'
 const route = useRoute()
 const { tasks, loading, error, load } = useOperations()
 const task = computed(() => tasks.value.find(item => item.id === route.params.id))
-const busy = ref(false); const notice = ref(''); const search = ref('')
+const busy = ref(false); const notice = useNotice(); const search = ref('')
 const packages = computed(() => task.value?.packages.filter(code => code.toLowerCase().includes(search.value.toLowerCase())) ?? [])
 const steps = computed(() => [{ label: 'Chuẩn bị tại kho', done: true }, { label: 'Shipper nhận nhiệm vụ', done: !!task.value?.shipperAccepted }, { label: 'Đối chiếu & nhận hàng', done: task.value?.status !== 'ready_for_handover' }, { label: 'Kho xác nhận bàn giao', done: task.value?.status === 'handed_over' }])
 async function confirm() {
-  if (!task.value || busy.value || !window.confirm('Xác nhận bàn giao toàn bộ kiện? Thao tác sẽ ghi xuất tồn kho và tạo biên nhận.')) return
+  if (!task.value || busy.value || !await confirmAction('Xác nhận bàn giao toàn bộ kiện? Thao tác sẽ ghi xuất tồn kho và tạo biên nhận.')) return
   busy.value = true; notice.value = ''
   try { await command(`/pickup-tasks/${task.value.id}/warehouse-confirm`, { version: task.value.version }); await load(); notice.value = 'Đã hoàn tất bàn giao và ghi nhận xuất kho.' }
   catch (e) { notice.value = e instanceof Error ? e.message : 'Chưa xác định kết quả, hãy tải lại để kiểm tra.' }
@@ -33,6 +33,8 @@ async function downloadReceipt() {
   } catch (e) { notice.value = e instanceof Error ? e.message : 'Không tải được biên nhận.' }
   finally { busy.value = false }
 }
+import { useNotice } from '../../shared/feedback/notifications'
+import { confirmAction } from '../../shared/feedback/confirm'
 </script>
 <template>
   <div class="ops-breadcrumb"><RouterLink to="/admin/handovers"><ArrowLeft :size="14"/> Bàn giao điện tử</RouterLink><span>/</span><b>{{ task?.code ?? 'Chi tiết phiếu' }}</b></div>

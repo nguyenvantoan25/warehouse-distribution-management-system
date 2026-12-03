@@ -12,7 +12,7 @@ const groups: { key: string; role: ManagedRole; label: string }[] = [
 const route = useRoute(); const router = useRouter()
 const group = computed(() => groups.find(g => g.key === route.query.group) ?? groups[0])
 const data = ref<DirectoryData>({ accounts: [], unlinkedPartners: [] })
-const loading = ref(true); const busy = ref(false); const error = ref(''); const notice = ref(''); const search = ref('')
+const loading = ref(true); const busy = ref(false); const error = useNotice('error'); const notice = useNotice(); const search = ref('')
 const editing = ref<DirectoryAccount | null>(null)
 const form = reactive({ username: '', name: '', password: '', goods: '', organization: '' })
 const rows = computed(() => data.value.accounts.filter(a => a.role === group.value.role &&
@@ -46,16 +46,21 @@ async function save() {
   finally { form.password = ''; busy.value = false }
 }
 async function remove(account: DirectoryAccount) {
-  if (!window.confirm(`Xóa tài khoản ${account.username}? Tài khoản sẽ ngừng đăng nhập; lịch sử và chứng từ vẫn được giữ.`)) return
+  if (!await confirmAction(`Xóa tài khoản ${account.username}? Tài khoản sẽ ngừng đăng nhập; lịch sử và chứng từ vẫn được giữ.`)) return
   busy.value = true; error.value = ''; notice.value = ''
   try { await deleteAccount(account); reset(); await load(); notice.value = 'Đã xóa khỏi danh sách sử dụng và thu hồi phiên đăng nhập. Lịch sử được giữ nguyên.' }
   catch (e) { error.value = e instanceof Error ? e.message : 'Không xóa được tài khoản' }
   finally { busy.value = false }
 }
 onMounted(load)
+import PaginationBar from '../../shared/components/PaginationBar.vue'
+import { usePagination } from '../../shared/composables/usePagination'
+const { items: accountRows, page: accountPage, pageSize: accountSize } = usePagination(rows, () => [search.value, group.value.key])
+import { useNotice } from '../../shared/feedback/notifications'
+import { confirmAction } from '../../shared/feedback/confirm'
 </script>
 <template>
-  <div class="ops-page-heading"><div><h1>Tài khoản & đối tác</h1><p>Quản lý shipper, nhà cung cấp và đại lý trong cùng một nơi.</p></div>
+  <div class="ops-page-heading"><div><h1>Tài khoản & đối tác</h1></div>
     <div class="ops-actions"><RouterLink class="ops-button secondary" to="/admin/warehouses">Thiết lập kho</RouterLink><RouterLink class="ops-button secondary" to="/admin/account-scopes">Gán phạm vi</RouterLink><button class="ops-button secondary" :disabled="loading || busy" @click="load"><RefreshCw :size="15"/> Làm mới</button></div>
   </div>
   <div class="module-tabs"><button v-for="g in groups" :key="g.key" :class="{ active: group.key === g.key }" :disabled="busy" @click="router.replace({ path: '/admin/accounts', query: { group: g.key } })">{{ g.label }}</button></div>
@@ -64,9 +69,9 @@ onMounted(load)
   <div v-else class="module-grid">
     <section class="ops-panel"><div class="ops-panel-heading"><h2>{{ group.label }} ({{ rows.length }})</h2><input v-model="search" class="ops-compact-input" aria-label="Tìm tài khoản hoặc đối tác" placeholder="Tìm tên, tài khoản…"/></div>
       <div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>Tên</th><th>Tài khoản</th><th v-if="group.role === 'SUPPLIER'">Loại hàng cung cấp</th><th>Kho / trạng thái</th><th>Thao tác</th></tr></thead>
-        <tbody><tr v-for="account in rows" :key="account.id"><td>{{ account.name }}</td><td>{{ account.username }}</td><td v-if="group.role === 'SUPPLIER'">{{ account.suppliedGoods || 'Chưa khai báo' }}</td><td>{{ account.warehouseName || 'Chưa gán kho' }}<small class="module-cell-note">{{ account.active ? 'Hoạt động' : 'Đã khóa' }}</small></td><td><div class="ops-actions"><button class="ops-button secondary" :aria-label="`Sửa ${account.username}`" :disabled="busy" @click="edit(account)">Sửa</button><button class="ops-button secondary" :aria-label="`Xóa ${account.username}`" :disabled="busy" @click="remove(account)">Xóa</button></div></td></tr>
+        <tbody><tr v-for="account in accountRows" :key="account.id"><td>{{ account.name }}</td><td>{{ account.username }}</td><td v-if="group.role === 'SUPPLIER'">{{ account.suppliedGoods || 'Chưa khai báo' }}</td><td>{{ account.warehouseName || 'Chưa gán kho' }}<small class="module-cell-note">{{ account.active ? 'Hoạt động' : 'Đã khóa' }}</small></td><td><div class="ops-actions"><button class="ops-button secondary" :aria-label="`Sửa ${account.username}`" :disabled="busy" @click="edit(account)">Sửa</button><button class="ops-button secondary" :aria-label="`Xóa ${account.username}`" :disabled="busy" @click="remove(account)">Xóa</button></div></td></tr>
           <tr v-if="!rows.length"><td :colspan="group.role === 'SUPPLIER' ? 5 : 4" class="ops-empty">Chưa có tài khoản phù hợp.</td></tr>
-        </tbody></table></div>
+        </tbody></table></div><PaginationBar v-model:page="accountPage" v-model:page-size="accountSize" :total="rows.length" label="tài khoản"/>
     </section>
     <form class="ops-panel module-form" @submit.prevent="save"><h2><Plus :size="17"/> {{ editing ? 'Sửa' : 'Thêm' }} {{ group.label.toLowerCase() }}</h2>
       <label v-if="!editing && unlinked.length">Đối tác đã có, chưa có tài khoản<select v-model="form.organization" aria-label="Liên kết đối tác hiện có" @change="selectPartner"><option value="">Tạo đối tác mới cùng tài khoản</option><option v-for="p in unlinked" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>

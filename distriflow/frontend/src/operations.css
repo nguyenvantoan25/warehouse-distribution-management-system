@@ -1,12 +1,5 @@
 /* Layout measurements are taken from the supplied DistriFlow React reference. */
 :root{font-family:"Be Vietnam Pro",Inter,ui-sans-serif,system-ui,sans-serif}
-.df-logo{display:inline-flex;align-items:center;gap:10px;white-space:nowrap}
-.df-logomark{display:flex;flex-direction:column;justify-content:center;gap:3px;width:36px;height:36px;flex-shrink:0;padding-left:10px;border-radius:12px;background:#2563eb;box-shadow:0 6px 14px #2563eb35}
-.df-logomark i{display:block;height:5px;width:16px;border-radius:2px;background:white}
-.df-logomark i:nth-child(2){width:12px;opacity:.85}.df-logomark i:nth-child(3){width:8px;opacity:.6}
-.df-wordmark b{display:block;font-size:15px;font-weight:800;letter-spacing:.08em;color:#0f172a;line-height:21px}
-.df-wordmark small{display:block;font-size:9px;font-weight:500;letter-spacing:.12em;color:#94a3b8;line-height:13px}
-.df-logo-dark .df-wordmark b{color:white}
 .ops-shell{--ops-blue:#2563eb;--ops-ink:#0f172a;--ops-muted:#94a3b8;--ops-border:#e2e8f0;display:flex;min-height:100vh;font-size:12px;color:var(--ops-ink);background-color:#f8fafc;background-image:radial-gradient(circle at 78% 4%,#dbeafebf,transparent 28rem),radial-gradient(circle at 20% 86%,#e0e7ff73,transparent 26rem);font-family:"Be Vietnam Pro",Inter,ui-sans-serif,system-ui,sans-serif;line-height:1.5}
 .ops-shell *{box-sizing:border-box}
 .ops-shell h1,.ops-shell h2,.ops-shell p{margin:0}

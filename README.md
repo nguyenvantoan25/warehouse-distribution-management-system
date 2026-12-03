@@ -1,6 +1,10 @@
 # DistriFlow — báo cáo triển khai PostgreSQL
 
-Mã nguồn: [distriflow](./distriflow). Báo cáo nằm ngoài folder code. Cập nhật ngày 28/11/2026.
+Mã nguồn: [distriflow](./distriflow). Báo cáo nằm ngoài folder code. Cập nhật ngày 02/12/2026.
+
+**Trạng thái mới:** theo yêu cầu sau đó của người dùng, database sử dụng đã được bổ sung
+bộ dữ liệu mẫu có đánh dấu `MAU-*` để thử đại lý (mục 24). Các ảnh chụp số đếm và mô tả
+database trống bên dưới là lịch sử; không coi hàng mẫu là tồn hoặc nguồn cung thực tế.
 
 **Mô hình hiện tại theo xác nhận mới của người dùng:** nhà cung cấp cấp hàng cho kho
 admin sở hữu; kho phân phối cho nhiều đại lý. Danh mục được khai báo từ phần hàng
@@ -27,7 +31,9 @@ cd distriflow/backend
 python -m app.setup.status
 ~~~
 
-**Chưa có dữ liệu nghiệp vụ thật được cung cấp.** Không gọi dữ liệu test/demo là dữ liệu thật. Các tên, SKU và số lượng trong bộ kiểm thử chỉ là fixture ở database kiểm thử, không nằm trong database sử dụng.
+**Chưa có dữ liệu nghiệp vụ thật được cung cấp.** Không gọi dữ liệu test/demo là dữ liệu thật.
+Fixture kiểm thử vẫn ở database riêng. Riêng bộ mẫu có chủ ý ở mục 24 đã được người dùng
+cho phép đưa vào database sử dụng để chọn hàng và thử yêu cầu xuất.
 
 ## 2. Những gì đã sửa
 
@@ -1069,7 +1075,7 @@ Ràng buộc đã kiểm tra:
 
 Đã bổ sung project [android-shipper](./distriflow/android-shipper/README.md), ứng dụng Android native Java riêng cho vai trò SHIPPER, không phải WebView. APK cài thử: [DistriFlow-Shipper-debug.apk](./distriflow/artifacts/DistriFlow-Shipper-debug.apk).
 
-Các chức năng: đăng nhập shipper, tải nhiệm vụ được phân, nhận nhiệm vụ, báo đến kho, nhập/đối chiếu mã kiện, xác nhận nhận hàng, lịch sử và tài khoản/đăng xuất. Không nhúng dữ liệu demo hay mật khẩu. Chưa hỗ trợ camera, GPS, push hoặc xác nhận offline.
+Các chức năng bản đầu: đăng nhập shipper, tải nhiệm vụ được phân, nhận nhiệm vụ, báo đến kho, nhập/đối chiếu mã kiện, xác nhận nhận hàng, lịch sử và tài khoản/đăng xuất. Không nhúng dữ liệu demo hay mật khẩu. **Bản cập nhật mobile/camera ngày 02/12/2026 xem mục 27**; phần này giữ thông tin nghiệm thu bản đầu.
 
 ~~~mermaid
 flowchart LR
@@ -1885,3 +1891,407 @@ Kiểm chứng cuối: **95 backend tests đạt trên PostgreSQL kiểm thử r
 thiếu đúng tầng rollback, SKU chưa cấp, chặn đổi cấp, gửi lặp, tranh vị trí và migration
 không mất dữ liệu. **15 browser tests**, **11 unit frontend** đạt; build/type-check đạt.
 Backend còn 16 cảnh báo deprecation từ thư viện/mã ngày giờ cũ, không có bài kiểm thử lỗi.
+
+## 23. Cổng đại lý theo mẫu giao diện trong Agents — 02/12/2026
+
+Đối chiếu trực tiếp `Agents/src/App.tsx` (PartnerHeader/PartnerApp), ảnh người dùng gửi,
+quy tắc trong `Agents/DistriFlow_Agent_Rules`, skill Vue FE và Excel nguồn (UI06,
+M04.01, M05.01–03). Bố cục retailer trước đó dùng sidebar vận hành và bảng tồn, chưa
+đúng mẫu cổng đại lý. Lần này thay bằng giao diện Vue riêng, không sao chép runtime React.
+
+- Header ngang: thương hiệu DistriFlow, Danh mục, Đơn hàng, Theo dõi giao hàng,
+  tên tổ chức đại lý thực tế và đăng xuất. Nếu chưa gán tổ chức, dùng tên đăng nhập;
+  không cố định tên đại lý của demo. Mobile có ba mục điều hướng dưới.
+- Mặc định sau đăng nhập `RETAILER_OWNER` mở `/retailer/inventory`: banner ảnh kho,
+  nội dung giới thiệu, ô tìm mã/tên, nút làm mới và danh mục thẻ. Desktop rộng có bốn
+  cột; tablet ba cột, mobile hai cột. Có loading, lỗi API, danh mục rỗng và không tìm thấy.
+- Mã SKU, tên hàng, đơn vị và khả dụng lấy từ API thật. Nút cộng mở form yêu cầu xuất
+  dùng chung, chọn sẵn SKU; sau khi gửi thành công mở đúng đơn vừa tạo. Gửi yêu cầu
+  không giữ hoặc trừ tồn. Nút cộng bị khóa khi không có lượng khả dụng.
+- `/retailer/outbounds` giữ nghiệp vụ thật, đổi nhãn theo đại lý và hỗ trợ chọn đúng
+  chứng từ qua query `request`. Không thay nhãn vận hành của admin.
+- `/retailer/tracking` dùng chứng từ được backend lọc quyền: tiếp nhận → duyệt → soạn
+  → đóng kiện → bàn giao tại kho. Hủy hiện trạng thái riêng. Không giả GPS, ETA hoặc
+  xác nhận giao tận đại lý; liên kết chi tiết mở đúng mã đơn.
+
+Mẫu React có giá bán, ưu đãi và công nợ mẫu, nhưng PostgreSQL hiện chưa có các nguồn
+dữ liệu tương ứng. Vì yêu cầu không bịa dữ liệu, giao diện ghi **Chưa có giá bán**,
+không tạo số tiền, miễn phí vận chuyển hoặc trạng thái công nợ giả. Ảnh là kho minh
+họa từ ba URL đã có trong `Agents/src/App.tsx`, không gán thành ảnh sản phẩm thật:
+[kho](https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d),
+[kệ](https://images.unsplash.com/photo-1627915589334-14a3c3e3a741),
+[lối đi](https://images.unsplash.com/photo-1684695749267-233af13276d0).
+Ảnh được lưu local trong `frontend/public/retailer`, không phụ thuộc tải ngoài lúc mở trang.
+
+Code chính: `portals/retailer/RetailerLayout.vue`, `features/retailer/RetailerCatalog.vue`,
+`RetailerTracking.vue`, `api.ts`. Xóa component bảng cũ `DistributionCatalog.vue` không
+còn dùng; form chung `RequestEditor.vue` chỉ bổ sung prop `initialSkuId` tùy chọn.
+API vẫn là `/partners`, `/inventory/availability`, `/outbound-requests`; quyền theo role
+và phạm vi tổ chức/kho vẫn do backend quyết định. Không thêm bảng, migration hoặc seed;
+ERD ở mục 22 vẫn giữ nguyên, không thay đổi tài khoản, mật khẩu và dữ liệu nghiệp vụ thật.
+
+Ảnh nghiệm thu từ database kiểm thử riêng, không phải sản phẩm thật của người dùng:
+[desktop](docs/screenshots/modules/retailer-catalog-desktop.png),
+[mobile 390px](docs/screenshots/modules/retailer-catalog-390.png),
+[mobile 360px](docs/screenshots/modules/retailer-catalog-360.png),
+[theo dõi](docs/screenshots/modules/retailer-tracking.png).
+
+Build/type-check và 11 unit frontend đạt. Lệnh lint chưa thực thi kiểm tra mã được vì
+repository chưa có `eslint.config.js/mjs/cjs` tương thích ESLint 9; không coi lint là đạt.
+
+**18 browser tests đạt**, gồm kiểm tra chuyển portal và quyền chéo, toàn luồng nhập–xuất–
+bàn giao hiện có, form chọn sẵn SKU gửi phiếu thật vào database test, mở đúng đơn vừa tạo,
+tiến độ từ API, không giữ hàng khi gửi, trạng thái lỗi/rỗng và responsive 1024/390/360px.
+Ảnh desktop đã đối chiếu ở kích thước 1887px như ảnh mẫu; không cam kết giống số liệu demo.
+
+## 24. Bộ danh mục và tồn kho mẫu cho đại lý — 02/12/2026
+
+Người dùng xác nhận dùng **dữ liệu mẫu nhưng đúng các trường**, thay cho yêu cầu dữ liệu
+thực tế chưa có nguồn nhập. Đã nạp vào PostgreSQL đang dùng, không chỉ hardcode trên UI.
+SKU có tiền tố `MAU-`, tên sản phẩm/tổ chức có `(Mẫu)`; ghi chú phiếu và audit ghi rõ mẫu.
+
+| SKU | Tên sản phẩm mẫu | Đơn vị | Cấp | Nhập/khả dụng ban đầu | Tầng | Số vị trí |
+| --- | --- | --- | --- | ---: | --- | ---: |
+| MAU-NUOC-500 | Nước uống đóng chai 500 ml (Mẫu) | Thùng | 5 | 1.200 | 1–2 | 3 |
+| MAU-SUA-180 | Sữa hộp 180 ml (Mẫu) | Thùng | 4 | 900 | 3–4 | 2 |
+| MAU-DAU-1L | Dầu ăn chai 1 lít (Mẫu) | Thùng | 3 | 700 | 5–6 | 1 |
+| MAU-CAFE-500 | Cà phê gói 500 g (Mẫu) | Thùng | 2 | 800 | 7–8 | 1 |
+| MAU-BANH-400 | Bánh quy hộp 400 g (Mẫu) | Thùng | 1 | 900 | 9–10 | 1 |
+| MAU-GIAT-3KG | Nước giặt can 3 kg (Mẫu) | Thùng | 5 | 450 | 1–2 | 1 |
+
+Tổng **6 SKU, 4.950 Thùng, 9 vị trí**, kho `HUYTUANTOAN`, nhà cung cấp
+`Nhà cung cấp tổng hợp (Mẫu)`. Giá bán chưa có trường cấu hình, không tự thêm giá vào
+ghi chú hoặc gán số tiền ngoài contract. Cấp, tên hàng và lượng trong bảng là cấu hình
+để kiểm thử, không phải khuyến nghị tải trọng hoặc thông số hàng thương mại.
+
+Phiếu **NK-DCF9B4B3DE6E** đã qua tạo → duyệt → kiểm nhận → tự xếp và ở `stocked`.
+Tồn, vị trí và bút toán được ghi bằng domain service trong một giao dịch. Ví dụ nước
+uống 1.200 Thùng chia 500/500/200 tại H01-T01-C01/C02/C03; sữa 900 chia 600/300 tại
+H01-T03-C01/C02. Không cập nhật số tồn trực tiếp bằng SQL hoặc bỏ qua bút toán.
+Mỗi bước có audit `sample.inbound.*`; actor bảo trì được đánh dấu, không giả supplier gửi.
+
+Tài khoản `retailer` trước đó chưa có phạm vi/membership. Đã gán vào kho hiện có và
+tổ chức `Đại lý bán lẻ (Mẫu)` để đọc danh mục và gửi yêu cầu nhận hàng. Không sửa mật
+khẩu, không tạo tài khoản đăng nhập mới, không gán quyền admin, không sửa hai SKU cũ
+và không khởi tạo lại 800 vị trí. Supplier mẫu là tổ chức cung ứng, chưa gắn tài khoản
+supplier hiện có; việc này không cần thiết để thử chọn hàng đã nhập ở cổng đại lý.
+
+Script tách riêng: `backend/app/setup/sample_inventory.py`. Mặc định chỉ xem dữ liệu,
+chỉ ghi khi có `--apply` cùng admin, retailer và warehouse ID cụ thể. Không gọi từ startup.
+Receipt/idempotency theo batch và kho ngăn chạy lại làm tăng tồn; gặp mã mẫu có sẵn
+nhưng không có receipt sẽ từ chối, không ghi đè dữ liệu. Thiếu vị trí rollback cả profile,
+danh mục lẫn tồn. Không tự chuyển tài khoản đang thuộc kho khác.
+
+```powershell
+cd distriflow/backend
+# Chỉ xem mẫu, không ghi database
+python -m app.setup.sample_inventory
+# Đã thực hiện trên kho hiện có; chạy lại cùng lệnh trả receipt cũ, không nhập thêm
+python -m app.setup.sample_inventory --apply --admin admin --retailer retailer --warehouse-id 90c01702-9875-4b25-ba4c-19d472013ec6
+```
+
+Đã sao lưu trước nạp tại `backend/.runtime/backups/before-retailer-sample-20261202-0929df4d.dump`
+(local, không đưa vào Git). Snapshot `docs/database-status.json` ghi rõ mẫu đang có,
+không còn khẳng định database hiện tại chưa từng nạp mẫu.
+
+Kiểm chứng: 3 test riêng đạt trên SQLite và PostgreSQL kiểm thử: đủ trường/đúng quyền
+đại lý/đúng tầng/sức chứa; idempotency; rollback khi thiếu chỗ; chặn đổi kho đã gán.
+Đã đối chiếu độc lập kết quả availability của tài khoản retailer trong database sử dụng:
+6 SKU mẫu đủ 4.950 Thùng khả dụng, đơn vị Thùng và vị trí đúng cấp. Backend readiness OK.
+Số lượng này là thời điểm mới nạp; thao tác xuất/giữ hàng sau đó có thể làm khả dụng thay đổi.
+
+## 25. Giỏ hàng đại lý → một phiếu xuất nhiều SKU — 02/12/2026
+
+Theo yêu cầu mới, cổng đại lý có **giỏ chọn hàng để gom yêu cầu xuất**, thay thao tác
+ở mục 23 mở phiếu riêng ngay khi bấm cộng. Đây không phải checkout thanh toán hoặc
+giao tận khách cuối; các giới hạn cũ không có giỏ được thay thế riêng cho việc gom SKU
+vào yêu cầu xuất của kho theo xác nhận này.
+
+1. Bấm **+** ở thẻ sản phẩm: chỉ thêm bản chọn tạm vào giỏ, không POST đơn lên server.
+   Chọn cùng SKU nhiều lần cộng số Thùng trên cùng một dòng, không tạo dòng SKU trùng.
+2. Bấm biểu tượng **Giỏ hàng** trên header, kể cả điện thoại, mở `/retailer/cart`.
+   Có chỉnh số Thùng, tăng/giảm, xóa từng mặt hàng, xóa giỏ và quay lại chọn tiếp.
+   Header hiển thị số Thùng đã chọn; trang giỏ hiển thị số SKU và tổng Thùng.
+3. Chọn đại lý, kho và phương án nhận hàng từ dữ liệu được cấp. Một phiếu tối đa
+   100 SKU theo contract hiện có; số lượng phải là số nguyên dương và không vượt
+   khả dụng vừa đọc lại trước khi gửi. Mặt hàng không còn được cấp/không còn hàng
+   hoặc lỗi tải sẽ không bị tự bỏ qua rồi gửi phiếu thiếu dòng.
+4. Bấm **Gửi phiếu xuất lên kho**: kiểm tra lại khả dụng và POST **một**
+   `/api/v1/outbound-requests` với `lines` chứa toàn bộ SKU/số lượng trong giỏ.
+   Chỉ sau kết quả thành công mới xóa giỏ và mở đúng chứng từ. Kho thấy một phiếu
+   có nhiều dòng, không phải một phiếu cho mỗi sản phẩm.
+5. Gửi không giữ/trừ tồn. Kho vẫn duyệt, giữ hàng và xử lý theo luồng hiện có.
+   Số dư, giá bán và trạng thái chứng từ không do giỏ tự ghi hoặc phỏng đoán.
+
+Giỏ lưu tạm bằng Pinia trong bộ nhớ ứng dụng, không phải bảng tồn hoặc chứng từ đã lưu.
+Chuyển các route đại lý vẫn giữ giỏ; **tải lại trang hoặc đăng xuất sẽ xóa giỏ chưa gửi**.
+Đổi tài khoản xóa cả giỏ và dữ liệu gửi đang chờ, tránh chuyển bản chọn của đại lý trước.
+Không bổ sung database draft/persistence hoặc thanh toán trong thay đổi này.
+
+Nếu mất phản hồi sau POST: giữ nguyên payload và Idempotency-Key, khóa sửa/thêm/xóa
+giỏ và thông tin nhận hàng. Nút **Gửi lại cùng yêu cầu** gửi đúng payload cũ để server
+trả kết quả đã lưu hoặc xử lý đúng một lần. Không báo đã gửi thành công khi chưa biết
+kết quả. Lỗi 4xx xác định mở lại chỉnh sửa; thiếu khả dụng trước POST giữ nguyên các
+dòng để người dùng sửa, không tự giảm số lượng. Khi chưa rõ kết quả nên dùng nút gửi lại,
+không tải lại trang làm mất bản chọn đang chờ.
+
+```mermaid
+sequenceDiagram
+    actor Dealer as Đại lý
+    participant Catalog as Danh mục
+    participant Cart as Giỏ tạm Pinia
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    Dealer->>Catalog: Chọn nhiều SKU
+    Catalog->>Cart: Gom SKU và số Thùng, chưa gọi API tạo đơn
+    Dealer->>Cart: Chỉnh số lượng và gửi phiếu
+    Cart->>API: Đọc lại khả dụng và cấu hình được cấp
+    Cart->>API: POST một yêu cầu với nhiều lines và Idempotency-Key
+    API->>DB: Kiểm tra quyền, ghi một outbound_request và nhiều outbound_lines
+    DB-->>API: Kết quả đã lưu
+    API-->>Cart: Một mã phiếu, trạng thái submitted
+    Cart-->>Dealer: Xóa giỏ và mở phiếu, chưa giữ tồn
+```
+
+Code: `features/retailer/cart.ts` (draft, gom dòng, kiểm tra, khóa gửi),
+`RetailerCart.vue` (xem/sửa/gửi giỏ), `RetailerCatalog.vue` (thêm hàng),
+`RetailerLayout.vue` (biểu tượng và badge), `api.ts` (cấu hình nhận).
+Route vẫn có guard `outbound.create`; backend kiểm tra lại quyền tổ chức/kho/SKU.
+Schema đã có quan hệ `outbound_requests` 1–N `outbound_lines`, không cần migration
+hoặc tạo bảng mới; ERD hiện tại vẫn đúng. Không gửi phiếu thử vào database sử dụng.
+
+Kiểm chứng: **23 unit frontend**, **20 browser tests** đạt; build/type-check đạt.
+Browser test chọn hai SKU, gửi một lần và kiểm tra kho thấy một phiếu hai dòng; tồn
+không thay đổi. Có test khả dụng giảm, xóa dòng, giỏ mobile không tràn, server đã lưu
+nhưng mất phản hồi rồi retry cùng key chỉ sinh một phiếu. Lint vẫn thiếu cấu hình như mục 23.
+Ảnh kiểm thử riêng: [giỏ desktop](docs/screenshots/modules/retailer-cart.png),
+[giỏ mobile](docs/screenshots/modules/retailer-cart-mobile.png).
+
+## 26. Quản lý phiếu xuất và chọn số lượng từ sản phẩm
+
+Mục này thay thế giao diện giỏ hàng ở mục 25 theo yêu cầu mới: đây là cổng nghiệp vụ
+xuất kho, không phải website bán hàng. Đã bỏ biểu tượng giỏ, giá bán và nội dung mua hàng/doanh thu.
+
+- Bấm sản phẩm mở **Thêm hàng vào phiếu xuất**, nhập số lượng nguyên dương theo **Thùng**.
+  Kiểm tra khả dụng trước khi thêm; cùng SKU cộng vào một dòng, không sinh dòng trùng.
+- **Quản lý phiếu xuất** có hai tab **Phiếu đang soạn** và **Phiếu đã gửi**.
+  Phiếu đang soạn cho chỉnh số lượng, xóa dòng và chọn tiếp nhiều SKU; chuyển tab giữ
+  các dòng cùng thông tin kho, đại lý và phương án nhận hàng.
+- Chỉ **Gửi phiếu xuất lên kho** mới tạo một chứng từ chứa nhiều dòng. Đọc lại khả dụng
+  trước khi gửi; backend vẫn kiểm tra quyền và phạm vi kho/SKU. Gửi chưa giữ/trừ tồn;
+  kho duyệt và xử lý theo luồng có sẵn.
+- Nếu mất phản hồi, khóa chỉnh sửa và gửi lại nguyên payload/cùng Idempotency-Key,
+  tránh tạo phiếu trùng. Thành công mở đúng phiếu trong tab đã gửi.
+- Phiếu chưa gửi chỉ lưu trong bộ nhớ phiên ứng dụng: tải lại hoặc đăng xuất sẽ mất.
+  Không bổ sung bảng nháp, migration hay thay đổi ERD; không gửi phiếu thử vào database sử dụng.
+
+```mermaid
+flowchart LR
+    A[Danh mục kho] --> B[Chọn sản phẩm và số Thùng]
+    B --> C[Phiếu đang soạn nhiều SKU]
+    C --> D[Kiểm tra và gửi một phiếu]
+    D --> E[Phiếu đã gửi]
+    E --> F[Kho duyệt và xử lý xuất]
+```
+
+Cấu trúc module tại `frontend/src/features/retailer/`:
+
+| File | Trách nhiệm |
+| --- | --- |
+| `ProductOutboundDialog.vue` | Chọn số Thùng trước khi thêm sản phẩm |
+| `outboundDraft.ts` | Store phiếu tạm, gộp SKU, kiểm tra và khóa gửi; thay `cart.ts` |
+| `RetailerExportDraft.vue` | Sửa dòng và gửi phiếu; thay `RetailerCart.vue` |
+| `RetailerOutboundManagement.vue` | Điều phối tab đang soạn/đã gửi tại `/retailer/outbounds` |
+| `RetailerCatalog.vue` | Danh mục kho và mở hộp chọn số lượng |
+
+`/retailer/cart` cũ chỉ chuyển tiếp về tab đang soạn, không còn trang giỏ hàng.
+Đã bỏ biểu tượng mở nhanh phiếu đang soạn và badge trên header vì trùng chức năng;
+đại lý vào **Quản lý phiếu xuất** từ menu trên desktop hoặc thanh điều hướng dưới trên mobile.
+Các quyền API và quan hệ `outbound_requests` 1–N `outbound_lines` giữ nguyên.
+
+Kiểm chứng: build/type-check đạt, **28 unit tests**, **20 browser tests** đạt.
+Browser test kiểm tra nhập số lượng, hủy, số không hợp lệ/vượt tồn, gộp SKU, chuyển tab
+giữ phương án nhận, gửi một phiếu hai dòng, kho nhận đúng dòng, retry không trùng và mobile không tràn.
+Kiểm thử dùng database riêng; không sửa tồn thực tế. Lint vẫn thiếu cấu hình như mục 23.
+
+Ảnh kiểm thử: [chọn số lượng](docs/screenshots/modules/retailer-product-quantity.png),
+[quản lý phiếu xuất](docs/screenshots/modules/retailer-outbound-management.png),
+[mobile](docs/screenshots/modules/retailer-outbound-mobile.png).
+
+## 27. Rà soát và chuẩn hóa Android shipper — 02/12/2026
+
+Role `SHIPPER` đã có ứng dụng Android native riêng tại `distriflow/android-shipper`, dùng
+chung tài khoản/API/PostgreSQL với website; không phải WebView và không đóng gói trang admin.
+Bản cập nhật **0.2.0-debug (versionCode 2)** dành cho Android 8/API 26 trở lên.
+[APK cài thử](distriflow/artifacts/DistriFlow-Shipper-debug.apk) và
+[hướng dẫn USB/API/build](distriflow/android-shipper/README.md).
+
+Phạm vi: shipper đang hoạt động, chỉ nhiệm vụ được phân; nhận nhiệm vụ → báo đến kho →
+đối chiếu đủ kiện → xác nhận nhận hàng → chờ kho xác nhận → đọc biên nhận. Nhận nhiệm vụ,
+báo đến và quét không trừ tồn; tồn chỉ thay đổi qua giao dịch bàn giao của backend.
+Không bổ sung GPS, giao tới khách cuối, COD hoặc dữ liệu nghiệp vụ giả.
+
+### Những phần đã sửa
+
+| Phần | Hành vi mới / điều kiện |
+| --- | --- |
+| Điều hướng | Đúng bốn tab Nhiệm vụ / Quét mã / Lịch sử / Tài khoản; tab Quét mã chỉ chọn nhiệm vụ đã nhận và đã báo đến kho |
+| Trạng thái | Phân biệt chờ nhận việc, đã nhận việc, đang đối chiếu, chờ kho và đã bàn giao; enum chưa hỗ trợ không bị gán thành sẵn sàng |
+| Camera | Google Code Scanner `16.1.0`, có nhập mã/đầu đọc dự phòng; camera lỗi hoặc hủy không tăng tiến độ |
+| Kiểm tra mã | Mã tối đa 80 ký tự theo API; sai/trùng không tăng đếm; mã hợp lệ vẫn phải được API xác thực theo nhiệm vụ và version |
+| Quyền | Nút thao tác kiểm tra access từ profile; backend vẫn quyết định quyền từng bản ghi, không tin mã quét |
+| Biên nhận | Lịch sử mở chứng từ chính thức qua API, gồm mã, hai xác nhận, thời điểm, danh sách kiện và SKU/số lượng ghi xuất |
+| Mất mạng | Không báo thành công; khóa lệnh mới, giữ nguyên payload/version/key để retry; đọc trạng thái trước replay và ưu tiên trạng thái server mới hơn phản hồi đã lưu |
+| Giao diện | Màu primary `#087F8C`, một cột, nút chính tối thiểu 50dp, tôn trọng safe area; xác nhận trước nhận việc/đóng ứng dụng |
+| Chuông | Tải việc cần làm từ danh sách nhiệm vụ thật; không giả lập thông báo đẩy/số chưa đọc |
+| Build | Chạy assemble, JVM test, Android lint và compile test APK; tự cập nhật version/checksum/thông tin kiểm chứng của artifact |
+
+Cấu trúc trách nhiệm:
+
+```text
+android-shipper/app/src/main/java/com/distriflow/shipper/
+├── api/ApiClient.java          HTTP, cookie RAM, CSRF, timeout, giới hạn phản hồi
+├── config/ServerAddress.java  HTTPS / HTTP nội bộ cho bản debug
+├── data/ShipperRepository.java  Tasks, quyền, commands/retry và receipt API
+├── data/TaskRules.java        Điều kiện quét/xác nhận, nhãn trạng thái, kiểm tra mã
+└── ui/
+    ├── MainActivity.java     Điều phối bốn tab và thao tác nền
+    ├── PackageScanner.java   Camera QR/barcode, xử lý hủy/lỗi
+    └── ReceiptDialog.java    Chứng từ máy chủ chỉ đọc
+```
+
+API tái sử dụng: `/auth/shipper-login`, `/pickup-tasks`, `/{id}/respond`, `/{id}/arrive`,
+`/{id}/scan`, `/{id}/shipper-confirm`, `/{id}/receipt`, `/auth/logout` (prefix `/api/v1`).
+Không sửa schema/migration, dữ liệu tồn, tài khoản hoặc mật khẩu local. APK không chứa
+mật khẩu tài khoản thật; đăng nhập lấy thông tin hiện hành từ backend. Camera theo
+[tài liệu Google](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner),
+cần Google Play services và mô-đun scanner trên thiết bị.
+
+### Kiểm chứng và giới hạn
+
+- `assembleDebug`, `testDebugUnitTest`, `lintDebug` và `assembleDebugAndroidTest` đều
+  thành công. Lint không còn lỗi, còn 4 cảnh báo đã nêu bên dưới.
+- **23 JVM tests** (URL và điều kiện nhiệm vụ/mã kiện), **18 backend tests** về access,
+  Android login, quy trình nhập–xuất–bàn giao và retry. Backend test dùng database cô lập,
+  không tạo phiếu thử trong PostgreSQL đang sử dụng.
+- Có test native `ShipperApiDeviceTest` và fixture riêng tại cổng **8002**, tránh cổng 8000
+  đang sử dụng và cổng 8001 dành cho browser test. Test APK được compile, **chưa chạy trên
+  thiết bị** vì chưa có Android kết nối; camera và UI điện thoại thật **chưa nghiệm thu**.
+- Chi tiết build/hash và cờ kiểm chứng: [shipper-build.json](distriflow/artifacts/shipper-build.json).
+  Android lint giữ cảnh báo phiên bản SDK/Gradle đã pin và cấu hình backup cũ; không tự nâng
+  toolchain. Ruff Python không có trong môi trường nên chưa chạy lint Python cho test bổ sung.
+- Các UC **từ chối nhiệm vụ có lý do**, **báo thiếu/sai/hỏng kiện kèm ảnh** và xử lý sự cố
+  chặn chưa có API đầy đủ. Chưa triển khai nút giả; khi có sai lệch phải dừng và liên hệ kho.
+  Vì vậy chưa thể coi toàn bộ M08.01–05 đã nghiệm thu đầy đủ theo Excel.
+- Chưa có push, offline queue bền vững hoặc bản release ký keystore production. Phiên và
+  lệnh chờ nằm trong RAM; đóng app có thể mất, cần đăng nhập và đọc lại trạng thái server.
+  Bản hiện tại vẫn theo thứ tự shipper xác nhận trước, kho chốt sau; chưa mở rộng backend
+  sang hai thứ tự xác nhận độc lập trong lần chỉnh mobile này.
+
+## 28. Logo TTH Logistics dùng chung
+
+Đã nhận ảnh gốc tại `distriflow/frontend/public/logo-tth.png` và thay nhận diện trên
+trang đăng nhập, admin/điều phối, nhà cung cấp, đại lý, web shipper, favicon và tiêu đề tab.
+Không vẽ lại hoặc ghi đè ảnh người dùng. `DistriFlowLogo.vue` được giữ tên file để không
+phá import cũ, nhưng hiển thị nhận diện **TTH Logistics — Tuấn · Toàn · Huy** dùng chung.
+
+- Đăng nhập dùng ảnh đầy đủ, giữ đúng tỉ lệ, kích thước 220px trên desktop/190px trên mobile.
+- Header/sidebar dùng cửa sổ SVG hiển thị phần biểu trưng từ chính ảnh gốc, kèm chữ
+  thương hiệu dễ đọc; không tạo bản raster khác, không thay đổi màu/chi tiết logo gốc.
+- Có màu chữ phù hợp nền tối của web shipper, nhãn accessible và kiểm tra tràn màn hình.
+- Android dùng bản sao nguyên ảnh trong `drawable-nodpi`, đổi icon/header/tên hiển thị;
+  APK mới **0.2.1-debug, versionCode 3**, vẫn giữ package/API hiện hành. Không sửa tài khoản,
+  phân quyền, nghiệp vụ, mã chứng từ hoặc database vì đây là thay đổi nhận diện.
+
+Kiểm chứng: frontend build/type-check đạt; **6 browser tests** xác nhận logo/favicon,
+5 vai trò, desktop/mobile và đăng nhập ở 1440/390/360px. Kiểm thử dùng API SQLite riêng
+cổng 8004, frontend 5176; chạy lại bằng `pnpm run test:brand`, không dùng dữ liệu thật.
+Đã xem ảnh QA: [đăng nhập mobile](docs/screenshots/branding/login-390.png),
+[admin](docs/screenshots/branding/admin-desktop.png),
+[đại lý mobile](docs/screenshots/branding/retailer-mobile.png).
+Android assemble/lint/test APK và 23 JVM tests đạt; **chưa kiểm thử UI/icon Android trên thiết bị thật**.
+[APK cập nhật](distriflow/artifacts/DistriFlow-Shipper-debug.apk),
+[metadata/checksum](distriflow/artifacts/shipper-build.json).
+
+## 29. Rút gọn nội dung giao diện và bỏ tên cá nhân khỏi logo
+
+Đã bỏ subtitle mô tả lặp dưới tiêu đề trang, lời chào/đoạn giới thiệu chung, thông tin
+kỹ thuật nguồn database trên dashboard và các menu chưa hoạt động. Câu chữ nhập–xuất,
+phân quyền và thông báo trống được rút ngắn; thông tin SKU/kho/đối tác trên chứng từ,
+điều kiện xác nhận, cảnh báo mất kết nối và mất phiếu chưa lưu vẫn giữ.
+
+Không xóa dữ liệu mẫu trong database hoặc biến chúng thành hàng thật. Không đổi tên
+SKU, tài khoản, mật khẩu, API contract hay trạng thái nghiệp vụ. Việc bỏ từ ngữ thử nghiệm
+trên giao diện không có nghĩa hệ thống đã được nghiệm thu production.
+
+Logo mới: [logo-tth-clean.png](distriflow/frontend/public/logo-tth-clean.png).
+Ảnh gốc `logo-tth.png` được giữ nguyên. Bản mới được chỉnh bằng **ImageGen built-in**;
+prompt: “Xóa dòng tên Tuấn · Toàn · Huy cùng hai nét trang trí hai bên, phục hồi nền;
+giữ nguyên biểu trưng, màu sắc và chữ TTH Logistics, không thêm nội dung.”
+Đã xem ảnh kết quả và thay toàn bộ đường dẫn hiển thị/favicons/ảnh Android sang bản mới.
+Nhãn accessible và dòng chữ cạnh logo chỉ còn **TTH Logistics**.
+
+Android cập nhật **0.2.2-debug, versionCode 4**; bỏ hậu tố Test ở tên hiển thị nhưng vẫn
+giữ cờ debug trong version/metadata và tài liệu cài đặt. Không coi đây là APK release.
+Build/lint và 23 JVM tests đạt; chưa kiểm chứng UI trên thiết bị thật.
+Web build/type-check và 6 browser tests nhận diện desktop/mobile đạt; test kiểm tra
+không còn tagline, từ demo và đoạn phụ dưới tiêu đề trang trên các cổng được kiểm tra.
+
+## 30. Popup thông báo và phân trang theo vai trò — 02/12/2026
+
+Đã bổ sung bộ phản hồi dùng chung trong `frontend/src/shared/feedback` và
+`frontend/src/shared/components`; giữ nguyên backend, PostgreSQL, tài khoản, mật khẩu
+và quy tắc nhập–xuất–bàn giao. Không thêm dữ liệu nghiệp vụ trong lần sửa này.
+
+| Cổng | Danh sách được phân trang |
+| --- | --- |
+| Admin/kho | Tài khoản–đối tác, phạm vi tài khoản, cung ứng SKU, sản phẩm, vị trí, kho, phiếu nhập/xuất, tồn kho, giao dịch, bàn giao |
+| Điều phối | Phiếu phân bổ, phân công hiện tại và bàn giao trong quyền được cấp |
+| Nhà cung cấp | Phiếu nhập của nhà cung cấp |
+| Đại lý | Danh mục sản phẩm, phiếu xuất đã gửi, phiếu theo dõi |
+| Shipper web | Danh sách nhiệm vụ và lịch sử đã bàn giao |
+| Shipper Android | Danh sách nhiệm vụ/lịch sử theo tab, 10/20/50 dòng |
+
+### Phân trang
+
+- Web mặc định 10 dòng; có 10/20/50, Trước/Sau, trang hiện tại/tổng trang và khoảng kết quả.
+- Đổi bộ lọc hoặc số dòng quay về trang đầu. Xóa dữ liệu ở trang cuối tự lùi về trang hợp lệ.
+- Điều phối: “Chọn tất cả trên trang” chỉ tác động trang đang xem; lựa chọn ở trang khác vẫn giữ.
+- Chi tiết chứng từ, các dòng phiếu đang soạn, bản đồ kệ và widget tổng quan không chia trang:
+  cần giữ toàn bộ ngữ cảnh để kiểm nhận, rà phiếu hoặc đọc sơ đồ.
+- **Hiện phân trang tại client trên danh sách API đã giới hạn theo quyền.** Không có
+  SQL `LIMIT/OFFSET`, không giảm lượng dữ liệu API tải về. Khi dữ liệu lớn cần bổ sung
+  pagination phía server và cập nhật contract; không coi lần sửa này đã tối ưu truy vấn lớn.
+
+### Thông báo và xác nhận
+
+- Popup kết quả thành công, lỗi API, lỗi kiểm tra dữ liệu và cảnh báo; có nút đóng,
+  tự ẩn sau 6 giây (lỗi 12 giây), tối đa 4 popup đồng thời, chống lặp cùng thông báo.
+- Chuông ở cả 5 cổng web mở lịch sử tối đa 30 thông báo thao tác trong bộ nhớ phiên,
+  đánh dấu đã đọc, đóng bằng Escape/bấm ngoài. Đổi tài khoản xóa lịch sử này.
+  Admin vẫn có liên kết việc cần xử lý lấy từ API trong phạm vi được cấp.
+- Xóa tài khoản, tạo đủ vị trí kệ, hủy phiếu xuất và chốt bàn giao kho dùng hộp xác nhận
+  chung. Nút mặc định là Hủy; Escape/đổi trang không gửi lệnh.
+- Chỉ báo thành công sau khi API trả kết quả hợp lệ. Mất kết nối hoặc phản hồi POST
+  không đọc được báo **chưa xác định kết quả**, giữ khóa retry; không giả định đã lưu.
+  Điều phối có phiếu lỗi hiển thị cảnh báo kết quả từng phần, không chỉ báo thành công.
+- Android dùng Toast sau kết quả thành công và dialog khi lỗi; giữ cảnh báo chưa đồng bộ.
+  **Chưa có push nền, WebSocket, email hoặc lịch sử thông báo lưu PostgreSQL.** Chuông
+  web là lịch sử thao tác của phiên hiện tại, không phải hộp thư nghiệp vụ liên tài khoản.
+
+### Kiểm chứng và cách chạy lại
+
+- Frontend: type-check/build đạt, **42 unit tests** đạt; kiểm tra đổi trang, lọc, xóa trang
+  cuối, giới hạn/timer thông báo, hủy xác nhận và retry cùng khóa khi chưa rõ kết quả.
+- **39 browser tests**: 6 nhận diện/responsive, 20 luồng nghiệp vụ/quyền, 13 phân trang/
+  phản hồi. Kiểm tra đủ admin, dispatch, supplier, retailer, shipper; popup và chuông
+  trên màn hình 390px; Hủy/Escape không gửi lệnh. Đã xem ảnh QA popup mobile.
+- Chạy từ `distriflow/frontend`: `pnpm run test:unit`, `pnpm run test:feedback`,
+  `pnpm run build`. Browser suite dùng API SQLite riêng 8004 và frontend 5176;
+  dữ liệu 25 dòng giả lập chỉ tồn tại trong trình duyệt kiểm thử, không ghi vào kho thật.
+- Android **0.3.0-debug, versionCode 5**: assemble APK/app test, lint và **29 JVM tests**
+  đạt. Còn cảnh báo toolchain/SDK đã pin; chưa chạy UI/camera trên thiết bị Android.
+  [APK](distriflow/artifacts/DistriFlow-Shipper-debug.apk),
+  [checksum và trạng thái kiểm chứng](distriflow/artifacts/shipper-build.json).
+
+Sites được dùng ở chế độ local theo cấu trúc dự án; không publish hoặc đổi hosting.

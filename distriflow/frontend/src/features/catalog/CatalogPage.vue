@@ -8,7 +8,7 @@ import { can } from '../../app/access'
 type Section = 'skus' | 'locations'
 const { partners, skus, warehouses, locations, loading, error, load } = useCatalog()
 const section = ref<Section>('skus')
-const notice = ref('')
+const notice = useNotice()
 const busy = ref(false)
 const search = ref('')
 const form = reactive({ code: '', warehouse_id: '' })
@@ -32,12 +32,15 @@ async function save() {
   } catch (e) { notice.value = e instanceof Error ? e.message : 'Không thể lưu danh mục' }
   finally { busy.value = false }
 }
+import PaginationBar from '../../shared/components/PaginationBar.vue'
+import { usePagination } from '../../shared/composables/usePagination'
+const { items: catalogRows, page: catalogPage, pageSize: catalogSize } = usePagination(rows, () => [search.value, section.value])
+import { useNotice } from '../../shared/feedback/notifications'
 </script>
 
 <template>
   <div class="ops-page-heading">
     <div><h1>Danh mục & vị trí</h1>
-      <p>Quản lý sản phẩm, đơn vị tính và vị trí lưu kho.</p>
     </div>
     <button class="ops-button secondary" :disabled="loading || busy" @click="load"><RefreshCw :size="15"/> Làm mới</button>
   </div>
@@ -57,12 +60,12 @@ async function save() {
       </div>
       <div class="ops-table-wrap"><table class="ops-table">
         <thead><tr><th v-for="column in columns" :key="column">{{ column }}</th></tr></thead>
-        <tbody><tr v-for="(row,i) in rows" :key="i"><td v-for="(cell,j) in row" :key="j">{{ cell }}</td></tr>
+        <tbody><tr v-for="(row,i) in catalogRows" :key="i"><td v-for="(cell,j) in row" :key="j">{{ cell }}</td></tr>
           <tr v-if="!rows.length"><td :colspan="columns.length" class="ops-empty">Chưa có dữ liệu phù hợp.</td></tr>
         </tbody>
-      </table></div>
+      </table></div><PaginationBar v-model:page="catalogPage" v-model:page-size="catalogSize" :total="rows.length" label="danh mục"/>
     </section>
-    <section v-if="section === 'skus' && can('catalog.manage')" class="ops-panel module-form"><h2>Danh mục từ nhà cung cấp</h2><p class="module-note">Khai báo mã SKU, tên sản phẩm và đơn vị Thùng ở nhà cung cấp. Sản phẩm thuộc kho, dùng chung để phân phối cho các đại lý.</p><RouterLink class="ops-button" to="/admin/accounts?group=supplier">Khai báo hàng cung ứng</RouterLink></section>
+    <section v-if="section === 'skus' && can('catalog.manage')" class="ops-panel module-form"><h2>Danh mục từ nhà cung cấp</h2><p class="module-note">Khai báo sản phẩm tại mục Nhà cung cấp.</p><RouterLink class="ops-button" to="/admin/accounts?group=supplier">Khai báo hàng cung ứng</RouterLink></section>
     <form v-if="can('catalog.manage') && section === 'locations'" class="ops-panel module-form" @submit.prevent="save">
       <h2><Plus :size="17"/> Thêm {{ tabs.find(t => t.id === section)?.label.toLowerCase() }}</h2>
 
