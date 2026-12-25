@@ -1,0 +1,10 @@
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'DistriFlowShipper'
+include ':app'
+// Separate installable app; reuses the pinned toolchain, not the shipper screens.
+include ':inbound-scanner'
+project(':inbound-scanner').projectDir = file('../android-inbound-scanner/app')

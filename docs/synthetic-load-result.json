@@ -1,0 +1,72 @@
+{
+  "observedAt": "2026-12-12T14:49:49.144058+00:00",
+  "id": "synthetic-load-20261212-v1:90c01702-9875-4b25-ba4c-19d472013ec6",
+  "sample": true,
+  "simulation": true,
+  "batch": "synthetic-load-20261212-v1",
+  "plan": {
+    "products": 120,
+    "accounts_per_role": 20,
+    "cartons_per_product": 12,
+    "extra_inbounds": 60,
+    "outbounds": 120
+  },
+  "createdAccounts": 60,
+  "cartonStates": {
+    "expected": 210,
+    "issued": 120,
+    "quarantined": 12,
+    "received": 150,
+    "reserved": 186,
+    "stocked": 1122
+  },
+  "inboundStates": {
+    "approved": 30,
+    "received": 10,
+    "rejected": 10,
+    "stocked": 120,
+    "submitted": 10
+  },
+  "outboundStates": {
+    "approved": 9,
+    "cancelled": 9,
+    "completed": 16,
+    "delivered": 8,
+    "destination_arrived": 8,
+    "handed_over": 8,
+    "packed": 44,
+    "picked": 9,
+    "submitted": 9
+  },
+  "taskStates": {
+    "completed": 16,
+    "delivered": 8,
+    "destination_arrived": 8,
+    "handed_over": 8,
+    "pending_confirmations": 8,
+    "ready_for_handover": 36
+  },
+  "note": "DỮ LIỆU ẢO KIỂM THỬ — quét và giao nhận được mô phỏng, không phải giao dịch thực tế. synthetic-load-20261212-v1",
+  "verification": {
+    "idempotent": true,
+    "uniqueOccupiedSlots": 1320,
+    "stockByCartonReconciled": true,
+    "gradePlacementValidated": true,
+    "existingDataPreserved": true,
+    "existingAccountViews": {
+      "admin": {
+        "inbounds": 181,
+        "outbounds": 121
+      },
+      "pepsi": {
+        "inbounds": 120
+      },
+      "retailer": {
+        "outbounds": 81
+      },
+      "shipper": {
+        "tasks": 51
+      }
+    }
+  }
+}

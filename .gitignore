@@ -12,6 +12,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.vercel.example
 
 # IDE
 .vscode/
@@ -19,3 +20,17 @@ venv/
 
 # Logs
 *.log
+
+# Shareable build artifacts / local Vercel project tokens
+releases/
+.vercel/
+
+# Never publish local credentials or exported application/database archives
+accounts.local.json
+*.zip
+*.dump
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key

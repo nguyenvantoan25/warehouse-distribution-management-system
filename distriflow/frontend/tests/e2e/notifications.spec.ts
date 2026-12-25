@@ -1,0 +1,121 @@
+import { test, expect, type Page, type Browser } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+async function portal(browser: Browser, baseURL: string | undefined, role: string) {
+  const context = await browser.newContext({ baseURL })
+  const page = await context.newPage()
+  await page.goto('/login')
+  await page.getByLabel('Tên đăng nhập', { exact: true }).fill('e2e-' + role)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('e2e-only-password-29')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Thông báo thao tác', exact: true })).toBeVisible()
+  return page
+}
+async function post(page: Page, path: string, data: unknown) {
+  const me = await (await page.request.get('/api/v1/auth/me')).json()
+  const response = await page.request.post('/api/v1' + path, { data, headers: { 'X-CSRF-Token': me.csrfToken, 'Idempotency-Key': randomUUID() } })
+  expect(response.ok(), await response.text()).toBe(true)
+  return response.status() === 204 ? undefined : response.json()
+}
+const bell = (page: Page) => page.getByRole('button', { name: 'Thông báo thao tác', exact: true })
+const panel = (page: Page) => page.getByRole('region', { name: 'Lịch sử thông báo', exact: true })
+
+test('committed inbound outbound and shipper events reach the correct inbox with persistent read state', async ({ browser, baseURL }) => {
+  const admin = await portal(browser, baseURL, 'admin')
+  const supplier = await portal(browser, baseURL, 'supplier')
+  const retailer = await portal(browser, baseURL, 'retailer')
+  const shipper = await portal(browser, baseURL, 'shipper')
+  try {
+    await bell(admin).click()
+    let inbound = await post(supplier, '/inbound-requests/from-supplier', { lines: [{ sku_id: 'e2e-sku', quantity: 20 }] })
+    await expect(panel(admin).getByRole('button').filter({ hasText: inbound.code })).toHaveCount(1, { timeout: 20000 })
+    await panel(admin).getByRole('button').filter({ hasText: inbound.code }).click()
+    await expect(admin).toHaveURL(new RegExp('request=' + inbound.id))
+    await expect(admin.locator('.module-detail h2')).toHaveText(inbound.code)
+    await bell(supplier).click()
+    const supplierBefore = (await (await supplier.request.get('/api/v1/notifications')).json()).unread
+    inbound = await post(admin, `/inbound-requests/${inbound.id}/review`, { version: inbound.version, accepted: true, note: '' })
+    const approval = panel(supplier).getByRole('button').filter({ hasText: inbound.code }).filter({ hasText: 'Kết quả duyệt nhập' })
+    await expect(approval).toBeVisible({ timeout: 20000 })
+    await expect(bell(supplier).locator('span')).toHaveText(String(supplierBefore + 1))
+    const screenshots = resolve(process.cwd(), '../../docs/screenshots/notifications')
+    mkdirSync(screenshots, { recursive: true })
+    await supplier.screenshot({ path: resolve(screenshots, 'supplier-inbound-approved.png'), fullPage: true })
+    expect((await (await supplier.request.get('/api/v1/notifications')).json()).unread).toBe(supplierBefore + 1)
+    await approval.click()
+    await supplier.reload()
+    await bell(supplier).click()
+    await expect(panel(supplier).locator('.df-unread')).toHaveCount(supplierBefore)
+    expect((await (await supplier.request.get('/api/v1/inbound-requests')).json()).find((d: { id: string }) => d.id === inbound.id).status).toBe('approved')
+    await post(admin, '/inventory/rack-map/initialize', { warehouse_id: 'e2e-wh', total_positions: 10000 })
+    inbound = await post(admin, `/inbound-requests/${inbound.id}/receive`, { version: inbound.version, note: '', lines: inbound.lines.map((l: { id: string; quantity: number }) => ({ line_id: l.id, good: l.quantity, quarantined: 0 })) })
+    await post(admin, `/inbound-requests/${inbound.id}/putaway`, { version: inbound.version })
+    let outbound = await post(retailer, '/outbound-requests', { owner_id: 'e2e-owner', warehouse_id: 'e2e-wh', shipper_mode: 'DISTRIFLOW', shipper_id: '', lines: [{ sku_id: 'e2e-sku', quantity: 2 }] })
+    await bell(retailer).click()
+    outbound = await post(admin, `/outbound-requests/${outbound.id}/approve`, { version: outbound.version })
+    await expect(panel(retailer).getByRole('button').filter({ hasText: outbound.code })).toBeVisible({ timeout: 20000 })
+    await panel(retailer).getByRole('button').filter({ hasText: outbound.code }).click()
+    await expect(retailer.locator('.module-detail h2')).toHaveText(outbound.code)
+    outbound = await post(admin, `/outbound-requests/${outbound.id}/pick`, { version: outbound.version })
+    outbound = await post(admin, `/outbound-requests/${outbound.id}/pack`, { version: outbound.version, package_count: 1 })
+    const task = await (await admin.request.get(`/api/v1/pickup-tasks/${outbound.taskId}`)).json()
+    await bell(shipper).click()
+    await post(admin, `/pickup-tasks/${task.id}/assign`, { version: task.version, shipper_id: 'e2e-shipper' })
+    const assigned = panel(shipper).getByRole('button').filter({ hasText: task.code }).filter({ hasText: 'Phân công shipper' })
+    await expect(assigned).toBeVisible({ timeout: 20000 })
+    await shipper.setViewportSize({ width: 390, height: 844 })
+    await shipper.screenshot({ path: resolve(screenshots, 'shipper-assigned.png'), fullPage: true })
+    await assigned.click()
+    await expect(shipper.locator('#task')).toHaveValue(task.id)
+    await shipper.getByRole('navigation', { name: 'Shipper', exact: true }).getByRole('button', { name: 'Quét mã', exact: true }).click()
+    const currentTask = await (await shipper.request.get(`/api/v1/pickup-tasks/${task.id}`)).json()
+    await post(shipper, `/pickup-tasks/${task.id}/respond`, { version: currentTask.version, accepted: true })
+    await expect(shipper.getByRole('heading', { name: 'Quét mã', exact: true })).toBeVisible()
+    await bell(shipper).click()
+    await expect(panel(shipper).getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })).toBeDisabled()
+    await expect(panel(shipper).locator('.df-unread')).toHaveCount(0)
+    expect((await (await shipper.request.get('/api/v1/notifications')).json()).unread).toBe(0)
+    await expect(panel(supplier).getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })).toBeEnabled({ timeout: 20000 })
+    await panel(supplier).getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }).click()
+    await expect(panel(supplier).locator('.df-unread')).toHaveCount(0)
+  } finally { for (const page of [admin, supplier, retailer, shipper]) await page.context().close() }
+})
+
+test('inbox paginates, handles API failures and fits mobile without marking on open', async ({ browser, baseURL }) => {
+  const page = await portal(browser, baseURL, 'supplier')
+  try {
+    const items = Array.from({ length: 25 }, (_, i) => ({ id: 'test-' + i, code: 'TEST-' + i, message: 'Thông báo kiểm thử', to: '/supplier/inbounds', read: false, at: '2026-12-08T10:00:00Z' }))
+    await page.route('**/api/v1/notifications?*', route => {
+      const offset = Number(new URL(route.request().url()).searchParams.get('offset'))
+      return route.fulfill({ json: { items: items.slice(offset, offset + 20), total: 25, unread: 25 } })
+    })
+    let writes = 0
+    await page.route('**/api/v1/notifications/read', route => { writes++; return route.fulfill({ status: 503, json: { error: { message: 'Không lưu được' } } }) })
+    await bell(page).click()
+    await expect(panel(page).locator('.df-inbox-item')).toHaveCount(20)
+    expect(writes).toBe(0)
+    await panel(page).getByRole('button', { name: 'Trang tiếp theo thông báo', exact: true }).click()
+    await expect(panel(page).locator('.df-inbox-item')).toHaveCount(5)
+    await panel(page).getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }).click()
+    await expect(panel(page).getByRole('alert')).toContainText('Chưa lưu được')
+    await page.route('**/api/v1/notifications?*', route => route.fulfill({ status: 503, json: { error: { message: 'Không tải được' } } }))
+    await panel(page).getByRole('button', { name: 'Tải lại', exact: true }).click()
+    await expect(panel(page).getByRole('alert')).toContainText('Đang hiển thị dữ liệu lần trước')
+    await expect(panel(page).locator('.df-inbox-item')).toHaveCount(5)
+    for (const width of [1440, 390, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      if (width < 760) await expect(page.locator('.ops-sidebar')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, -248, 0)')
+      const bounds = await panel(page).boundingBox()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+      const dir = resolve(process.cwd(), '../../docs/screenshots/notifications')
+      mkdirSync(dir, { recursive: true })
+      await page.screenshot({ path: resolve(dir, `inbox-${width}.png`), fullPage: true })
+    }
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await expect(bell(page)).toBeFocused()
+  } finally { await page.context().close() }
+})
