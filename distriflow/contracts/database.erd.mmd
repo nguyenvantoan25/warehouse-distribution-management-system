@@ -1,7 +1,23 @@
 erDiagram
+    users ||--o| user_avatars : user_id
+    user_avatars {
+        varchar user_id PK, FK
+        bytea png
+        varchar_64 digest
+        timestamp updated_at
+    }
     users ||..o{ access_sessions : user_id
     inventory_balances ||--o| balance_locations : balance_id
     storage_locations ||..o{ balance_locations : location_id
+    inventory_balances |o..o{ cartons : balance_id
+    inbound_lines ||..o{ cartons : inbound_line_id
+    users |o..o{ cartons : inbound_scanned_by
+    storage_locations |o..o{ cartons : location_id
+    outbound_lines |o..o{ cartons : outbound_line_id
+    users |o..o{ cartons : outbound_scanned_by
+    skus ||..o{ cartons : sku_id
+    warehouses ||..o{ cartons : warehouse_id
+    storage_locations |o..o| cartons : slot_id
     pickup_tasks ||..o{ handover_confirmations : task_id
     pickup_tasks ||..o| handover_receipts : task_id
     inbound_requests ||..o{ inbound_lines : request_id
@@ -17,10 +33,15 @@ erDiagram
     inventory_balances ||..o{ inventory_postings : balance_id
     stock_reservations ||..o| inventory_postings : reservation_id
     pickup_tasks ||..o{ inventory_postings : task_id
+    audit_logs ||--o{ notification_reads : event_id
+    users ||--o{ notification_reads : user_id
     inventory_balances ||..o{ outbound_allocations : balance_id
     outbound_lines ||..o{ outbound_allocations : line_id
     outbound_requests ||..o{ outbound_lines : request_id
     skus ||..o{ outbound_lines : sku_id
+    users |o..o{ outbound_requests : delivered_by
+    users |o..o{ outbound_requests : destination_arrived_by
+    users |o..o{ outbound_requests : received_by
     organizations ||..o{ outbound_requests : owner_id
     warehouses ||..o{ outbound_requests : warehouse_id
     outbound_requests ||--o| outbound_tasks : request_id
@@ -32,6 +53,9 @@ erDiagram
     pickup_tasks ||..o{ packages : task_id
     organizations ||--o{ partner_memberships : organization_id
     users ||--o{ partner_memberships : user_id
+    storage_locations ||..o| sku_locations : location_id
+    skus ||..o{ sku_locations : sku_id
+    warehouses ||..o{ sku_locations : warehouse_id
     organizations ||..o{ skus : owner_id
     inventory_balances ||..o{ stock_reservations : balance_id
     pickup_tasks ||..o{ stock_reservations : task_id
@@ -45,6 +69,7 @@ erDiagram
         varchar user_id FK
         varchar csrf_token
         timestamp expires_at
+        varchar_30 purpose
     }
     alembic_version {
         varchar_32 version_num PK
@@ -61,6 +86,22 @@ erDiagram
     balance_locations {
         varchar balance_id PK, FK
         varchar location_id FK
+    }
+    cartons {
+        varchar id PK
+        varchar_80 code UK
+        varchar sku_id FK
+        varchar warehouse_id FK
+        varchar inbound_line_id FK
+        varchar location_id FK
+        varchar balance_id FK
+        varchar outbound_line_id FK
+        varchar state
+        timestamp inbound_scanned_at
+        varchar inbound_scanned_by FK
+        timestamp outbound_scanned_at
+        varchar outbound_scanned_by FK
+        varchar slot_id FK, UK
     }
     command_receipts {
         varchar id PK
@@ -117,6 +158,7 @@ erDiagram
         integer version
         text note
         timestamp created_at
+        boolean carton_tracking
     }
     inventory_balances {
         varchar id PK
@@ -135,6 +177,11 @@ erDiagram
         integer quantity
         varchar kind
         timestamp at
+    }
+    notification_reads {
+        varchar user_id PK, FK
+        varchar event_id PK, FK
+        timestamp read_at
     }
     organizations {
         varchar id PK
@@ -166,6 +213,13 @@ erDiagram
         varchar status
         integer version
         timestamp created_at
+        timestamp destination_arrived_at
+        varchar destination_arrived_by FK
+        timestamp delivered_at
+        varchar delivered_by FK
+        timestamp received_at
+        varchar received_by FK
+        boolean carton_tracking
     }
     outbound_tasks {
         varchar request_id PK, FK
@@ -202,6 +256,12 @@ erDiagram
         boolean shipper_accepted
         boolean arrived_at_warehouse
     }
+    sku_locations {
+        varchar id PK
+        varchar warehouse_id FK
+        varchar sku_id FK
+        varchar location_id FK, UK
+    }
     skus {
         varchar id PK
         varchar code UK
@@ -232,6 +292,9 @@ erDiagram
         integer rack_level
         integer rack_bay
         integer rack_depth
+        integer layout_version
+        boolean is_blocked
+        integer version
     }
     supply_relationships {
         varchar id PK
@@ -244,11 +307,11 @@ erDiagram
         varchar username UK
         varchar password_hash
         varchar role
-        varchar warehouse_scope
         boolean active
         varchar display_name
         timestamp deleted_at
         integer version
+        varchar password_ciphertext
     }
     warehouses {
         varchar id PK

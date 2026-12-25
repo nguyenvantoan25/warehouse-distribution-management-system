@@ -8,9 +8,6 @@ from app.modules.catalog.models import Organization
 
 def setup_supplier(client):
     relation = register(client, login(client, "admin"))
-    with database() as db:
-        db.get(User, "supplier").warehouse_scope = ""
-        db.commit()
     return relation, login(client, "supplier")
 
 
@@ -91,24 +88,21 @@ def test_supplier_cannot_forge_metadata_or_goods(client):
     post(client, admin, "/inbound-requests/from-supplier", body, 403)
 
 
-def test_multiple_receiving_warehouses_are_not_guessed(client):
+def test_multiple_receiving_warehouses_are_not_guessed(client, monkeypatch):
     relation, _ = setup_supplier(client)
-    with database() as db:
-        db.get(User, "admin").warehouse_scope = "Kho B"
-        db.commit()
+    monkeypatch.setenv("CENTRAL_WAREHOUSE_ID", "WH-B")
     second = register(client, login(client, "admin"), "DIST-02", "Hàng kho B")
+    monkeypatch.delenv("CENTRAL_WAREHOUSE_ID")
     headers = login(client, "supplier")
-    assert client.get("/api/v1/inbound-requests/supplier-context").status_code == 422
+    assert client.get("/api/v1/inbound-requests/supplier-context").status_code == 503
     post(
         client,
         headers,
         "/inbound-requests/from-supplier",
         {"lines": [{"sku_id": relation["sku_id"], "quantity": 1}]},
-        422,
+        503,
     )
-    with database() as db:
-        db.get(User, "supplier").warehouse_scope = "Kho A"
-        db.commit()
+    monkeypatch.setenv("CENTRAL_WAREHOUSE_ID", "WH")
     headers = login(client, "supplier")
     assert [
         p["id"]

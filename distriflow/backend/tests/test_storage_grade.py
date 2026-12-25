@@ -153,8 +153,8 @@ def test_existing_product_can_be_classified_but_not_silently_reclassified(client
         s for s in client.get("/api/v1/skus").json() if s["id"] == relation["sku_id"]
     )
     assert product["storageGrade"] == 3
-    assert product["storageLevels"] == [5, 6]
-    assert product["positionCapacity"] == 700
+    assert product["storageLevels"] == [3]
+    assert product["positionCapacity"] == 1
 
 
 def test_graded_product_cannot_bypass_policy_with_manual_position(client):

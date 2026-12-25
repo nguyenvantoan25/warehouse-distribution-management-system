@@ -31,6 +31,12 @@ def shipper_login(
     return session_response(user, session, token, response)
 
 
+@router.post("/inbound-scanner-login")
+def inbound_scanner_login(command: LoginCommand, response: Response, db: Session = Depends(get_db)):
+    user, session, token = open_session(db, command, required_role="WAREHOUSE_ADMIN", purpose="inbound-scanner")
+    return session_response(user, session, token, response)
+
+
 def session_response(user, session, token, response):
     response.set_cookie(
         COOKIE_NAME,

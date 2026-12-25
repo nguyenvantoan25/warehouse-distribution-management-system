@@ -20,7 +20,7 @@ import NotificationBell from '../components/NotificationBell.vue'
     <button v-if="open" class="ops-mobile-overlay" aria-label="Đóng menu bên ngoài" @click="open = false"/>
     <aside class="ops-sidebar">
       <div class="ops-brand partner-brand">
-        <DistriFlowLogo/>
+        <DistriFlowLogo dark/>
         <button v-if="open" class="ops-icon-button ops-mobile-menu" aria-label="Đóng menu" @click="open = false"><X :size="20"/></button>
       </div>
       <nav class="ops-nav" :aria-label="title">

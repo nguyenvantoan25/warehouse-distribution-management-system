@@ -29,9 +29,8 @@ def import_accounts(source_path):
                     id=row["id"],
                     username=row["username"],
                     password_hash=row["password_hash"],
-                    role=row["role"],
+                    role="WAREHOUSE_ADMIN" if row["role"] == "DISPATCH_MANAGER" else row["role"],
                     active=bool(row["active"]),
-                    warehouse_scope="",
                 )
                 for row in rows
             ]

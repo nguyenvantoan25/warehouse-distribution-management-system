@@ -52,7 +52,7 @@ public final class ShipperRepository {
 
     public JSONObject act(String id, String action, JSONObject body) throws Exception {
         if (pending != null) throw new IllegalStateException("Còn một lệnh chưa rõ kết quả. Hãy thử lại lệnh đó trước.");
-        if (!action.matches("respond|arrive|scan|shipper-confirm")) throw new IllegalArgumentException("Thao tác không hợp lệ");
+        if (!action.matches("respond|arrive|scan|shipper-confirm|destination-arrive|delivery-confirm")) throw new IllegalArgumentException("Thao tác không hợp lệ");
         pending = new Pending("/pickup-tasks/" + encode(id) + "/" + action, body.toString());
         return submitPending();
     }

@@ -10,16 +10,22 @@ from .access import ROLE_ACCESS, token_hash, verify_password
 
 
 def profile(user: User, session: AccessSession):
+    from sqlalchemy.orm import object_session
+    from .avatar import profile_avatar
+    db = object_session(user)
     return {
         "id": user.id,
         "username": user.username,
+        "displayName": user.display_name or user.username,
+        "avatarUrl": profile_avatar(db, user.id) if db and session.purpose == "web" else None,
         "role": user.role,
-        "access": sorted(ROLE_ACCESS.get(user.role, set())),
+        "access": sorted(ROLE_ACCESS.get(user.role, set()).intersection({"inbound.scan"})) if session.purpose == "inbound-scanner" else sorted(ROLE_ACCESS.get(user.role, set())),
+        "sessionPurpose": session.purpose,
         "csrfToken": session.csrf_token,
     }
 
 
-def open_session(db, command, required_role=None):
+def open_session(db, command, required_role=None, purpose="web"):
     user = db.scalar(select(User).where(User.username == command.username))
     if (
         not user
@@ -29,12 +35,13 @@ def open_session(db, command, required_role=None):
     ):
         raise HTTPException(401, "Tên đăng nhập hoặc mật khẩu không đúng")
     if required_role and user.role != required_role:
-        raise HTTPException(403, "Ứng dụng này chỉ dành cho tài khoản shipper")
+        raise HTTPException(403, "Tài khoản không được phép đăng nhập ứng dụng này")
     token = secrets.token_urlsafe(48)
     session = AccessSession(
         token_hash=token_hash(token),
         user_id=user.id,
         csrf_token=secrets.token_urlsafe(32),
+        purpose=purpose,
         expires_at=utcnow() + timedelta(hours=8),
     )
     db.add(session)

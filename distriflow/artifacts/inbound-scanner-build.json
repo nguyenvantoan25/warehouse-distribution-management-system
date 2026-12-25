@@ -1,0 +1,15 @@
+﻿{
+    "file":  "TTH-Inbound-Scanner-debug.apk",
+    "applicationId":  "com.distriflow.inboundscanner.debug",
+    "version":  "0.1.0-debug",
+    "versionCode":  1,
+    "minSdk":  26,
+    "targetSdk":  35,
+    "sizeBytes":  2513444,
+    "sha256":  "537C0277C7434849F99DDF8F6F7809C11BA3DAB6E6E74FB58187221885D99EDA",
+    "builtAtUtc":  "2026-12-12T08:58:54.3410055Z",
+    "androidJvmTests":  6,
+    "lintDebug":  "passed-with-warnings",
+    "androidDeviceUiVerified":  false,
+    "cameraOnDeviceVerified":  false
+}

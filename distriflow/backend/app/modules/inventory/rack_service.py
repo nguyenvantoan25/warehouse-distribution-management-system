@@ -1,4 +1,5 @@
 """Logical rack coordinates and recorded inventory, not a surveyed physical floor plan."""
+from app.core.warehouse import central_warehouse_id
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -6,27 +7,29 @@ from app.modules.catalog.models import Organization, Sku, StorageLocation
 from .models import BalanceLocation, InventoryBalance, Warehouse
 
 LAYOUT = {
-    "rows": 8,
-    "levels": 10,
-    "columns": 10,
+    "rows": 20,
+    "levels": 5,
+    "columns": 100,
     "rackType": "single",
-    "totalPositions": 800,
+    "totalPositions": 10000,
+    "capacityPerPosition": 1,
+    "version": 2,
 }
 
 
 def coordinates():
-    for row in range(1, 9):
-        for level in range(1, 11):
-            for column in range(1, 11):
+    for row in range(1, 21):
+        for level in range(1, 6):
+            for column in range(1, 101):
                 yield row, level, column
 
 
 def location_code(row, level, column):
-    return f"H{row:02d}-T{level:02d}-C{column:02d}"
+    return f"K{row:02d}-T{level:02d}-C{column:03d}"
 
 
 def scoped_warehouse(db, user, warehouse_id=None, lock=False):
-    query = select(Warehouse).where(Warehouse.name == user.warehouse_scope)
+    query = select(Warehouse).where(Warehouse.id == central_warehouse_id(db))
     if warehouse_id is not None:
         query = query.where(Warehouse.id == warehouse_id)
     if lock:
@@ -46,7 +49,7 @@ def initialize_racks(db, user, cmd):
     mapped = {
         (loc.rack_row, loc.rack_level, loc.rack_bay): loc
         for loc in existing
-        if loc.rack_row is not None
+        if loc.layout_version == 2 and loc.rack_row is not None
     }
     codes = {loc.code for loc in existing}
     missing = [coord for coord in coordinates() if coord not in mapped]
@@ -64,20 +67,22 @@ def initialize_racks(db, user, cmd):
                 rack_level=level,
                 rack_bay=column,
                 rack_depth=1,
+                layout_version=2,
             )
         )
     db.flush()
     return {
         "id": warehouse.id,
         "created": len(missing),
-        "configured": 800,
+        "configured": 10000,
         "layout": LAYOUT,
     }
 
 
 def rack_map(db, user):
+    from .carton_models import Carton
     warehouse = db.scalar(
-        select(Warehouse).where(Warehouse.name == user.warehouse_scope)
+        select(Warehouse).where(Warehouse.id == central_warehouse_id(db))
     )
     if warehouse is None:
         return {
@@ -90,7 +95,7 @@ def rack_map(db, user):
     locations = db.scalars(
         select(StorageLocation).where(StorageLocation.warehouse_id == warehouse.id)
     ).all()
-    mapped = [loc for loc in locations if loc.rack_row is not None]
+    mapped = [loc for loc in locations if loc.layout_version == 2 and loc.rack_row is not None]
     lines = {loc.id: [] for loc in mapped}
     stock = db.execute(
         select(InventoryBalance, BalanceLocation.location_id, Sku, Organization)
@@ -120,6 +125,9 @@ def rack_map(db, user):
                 "available": balance.on_hand - balance.reserved - balance.unavailable,
             }
         )
+    cartons = {c.slot_id: {"code": c.code, "state": c.state}
+               for c in db.scalars(select(Carton).where(Carton.warehouse_id == warehouse.id,
+                   Carton.slot_id.is_not(None))).all()}
     result = []
     for loc in sorted(
         mapped, key=lambda x: (x.rack_row, x.rack_level, x.rack_bay, x.rack_depth)
@@ -143,6 +151,7 @@ def rack_map(db, user):
                 "column": loc.rack_bay,
                 "status": status,
                 "items": items,
+                "carton": cartons.get(loc.id),
             }
         )
     return {

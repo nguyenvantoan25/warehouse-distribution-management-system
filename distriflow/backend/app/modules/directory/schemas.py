@@ -49,3 +49,9 @@ class UpdateAccount(ProfileFields):
 class DeleteAccount(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(ge=1)
+
+
+class RevealPassword(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int = Field(ge=1)
+    admin_password: SecretStr = Field(min_length=1, max_length=128)

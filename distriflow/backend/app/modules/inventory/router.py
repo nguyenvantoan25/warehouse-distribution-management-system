@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from app.core.warehouse import warehouse_name, central_warehouse_id
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -56,11 +57,17 @@ def availability(
             )
             .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
             .where(
-                Warehouse.name == user.warehouse_scope,
+                Warehouse.id == central_warehouse_id(db),
                 InventoryBalance.owner_id == sku.owner_id,
                 InventoryBalance.sku_code == sku.code,
             )
         )
+        from .carton_models import Carton
+        identified = db.scalar(select(func.count()).select_from(Carton)
+            .join(Warehouse, Warehouse.id == Carton.warehouse_id)
+            .where(Warehouse.id == central_warehouse_id(db), Carton.sku_id == sku.id,
+                   Carton.state == "stocked", Carton.outbound_line_id.is_(None)))
+        quantity = min(quantity, identified)
         result.append(
             {
                 "id": sku.id,
@@ -80,7 +87,7 @@ def balances(
 ):
     result = []
     owners = memberships(db, user) if user.role == "RETAILER_OWNER" else None
-    for balance in scoped_balances(db, user.warehouse_scope):
+    for balance in scoped_balances(db, warehouse_name(db)):
         if owners is not None and balance.owner_id not in owners:
             continue
         sku = db.scalar(select(Sku).where(Sku.code == balance.sku_code))
@@ -116,7 +123,7 @@ def movements(
             select(model, InventoryBalance)
             .join(InventoryBalance, InventoryBalance.id == model.balance_id)
             .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
-            .where(Warehouse.name == user.warehouse_scope)
+            .where(Warehouse.id == central_warehouse_id(db))
         )
         if user.role == "RETAILER_OWNER":
             query = query.where(InventoryBalance.owner_id.in_(memberships(db, user)))

@@ -29,7 +29,7 @@ function add() {
       <p class="product-outbound-code">{{ product.code }}</p><h3>{{ product.name }}</h3>
       <dl><div><dt>Đơn vị tính</dt><dd>{{ product.unit }}</dd></div><div><dt>Khả dụng tại kho</dt><dd>{{ product.available.toLocaleString('vi-VN') }} {{ product.unit }}</dd></div><div><dt>Đã có trong phiếu</dt><dd>{{ alreadySelected }} {{ product.unit }}</dd></div></dl>
       <label>Số lượng thêm ({{ product.unit }})<input v-model.number="quantity" type="number" min="1" :max="remaining" step="1" required autofocus aria-label="Số lượng thêm vào phiếu"/></label>
-      <p class="product-outbound-hint">Có thể thêm tối đa {{ remaining.toLocaleString('vi-VN') }} {{ product.unit }} theo khả dụng đang hiển thị. Kho sẽ kiểm tra lại khi gửi và khi duyệt.</p>
+      <p class="product-outbound-hint">Tối đa {{ remaining.toLocaleString('vi-VN') }} {{ product.unit }}. Kho kiểm tra lại khi duyệt.</p>
       <p v-if="error" class="ops-alert error" role="alert">{{ error }}</p>
       <footer><button type="button" class="ops-button secondary" @click="emit('close')">Hủy</button><button class="ops-button" :disabled="!valid || draft.locked"><FilePlus2 :size="17"/> Thêm vào phiếu xuất</button></footer>
     </form>

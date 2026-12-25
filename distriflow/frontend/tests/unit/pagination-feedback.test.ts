@@ -52,6 +52,13 @@ describe('permission-scoped pagination', () => {
 })
 
 describe('notification lifecycle', () => {
+  it('shows realtime popups without double-counting the persistent inbox event', () => {
+    notify('Phiếu nhập có thay đổi từ máy chủ.', 'info', { read: true })
+    expect(notifications[0].visible).toBe(true)
+    expect(notifications.filter(n => !n.read)).toHaveLength(0)
+    notify('Đã lưu thay đổi.', 'success')
+    expect(notifications.filter(n => !n.read)).toHaveLength(1)
+  })
   it('deduplicates and replaces generic command feedback', () => {
     vi.useFakeTimers()
     notify('Đã ghi nhận thao tác.', 'success')

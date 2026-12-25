@@ -24,7 +24,8 @@ from app.modules.handover.models import Receipt
 
 
 @pytest.fixture
-def client(request):
+def client(request, monkeypatch):
+    monkeypatch.setenv("CENTRAL_WAREHOUSE_ID", "WH")
     test_url = os.getenv("TEST_DATABASE_URL")
     if test_url:
         url = make_url(test_url)
@@ -58,7 +59,7 @@ def client(request):
     with Session(engine) as db:
         for name, role in [
             ("admin", "WAREHOUSE_ADMIN"),
-            ("dispatch", "DISPATCH_MANAGER"),
+            ("admin-peer", "WAREHOUSE_ADMIN"),
             ("shipper", "SHIPPER"),
             ("other", "SHIPPER"),
             ("supplier", "SUPPLIER"),
@@ -71,7 +72,6 @@ def client(request):
                     username=name,
                     role=role,
                     password_hash=password_hash("test-password"),
-                    warehouse_scope="Kho A",
                 )
             )
         db.add_all(
@@ -204,19 +204,18 @@ def test_shipper_access_and_record_scope(client):
     )
 
 
-def test_dispatch_read_only_and_warehouse_scope(client):
-    headers = login(client, "dispatch")
+def test_admin_peer_has_merged_permissions_and_warehouse_scope(client):
+    headers = login(client, "admin-peer")
     assert [x["id"] for x in client.get("/api/v1/dashboard").json()["tasks"]] == [
         "assigned"
     ]
-    assert (
-        client.post(
-            "/api/v1/pickup-tasks/assigned/warehouse-confirm",
-            headers=headers,
-            json={"version": 1},
-        ).status_code
-        == 403
+    assert client.get("/api/v1/accounts").status_code == 200
+    assert client.get("/api/v1/directory").status_code == 200
+    assert client.get("/api/v1/inventory/rack-map").status_code != 403
+    assert {"dispatch.assign", "handover.confirm", "accounts.manage"} <= set(
+        client.get("/api/v1/auth/me").json()["access"]
     )
+    assert client.get("/api/v1/pickup-tasks/foreign").status_code == 404
     login(client, "admin")
     assert [x["id"] for x in client.get("/api/v1/pickup-tasks").json()] == ["assigned"]
 
@@ -271,7 +270,7 @@ def test_authenticated_handover_and_retry(client):
 
 
 def test_dispatch_assignment_scope_version_and_shipper_identity(client):
-    headers = login(client, "dispatch")
+    headers = login(client, "admin-peer")
     assert client.get("/api/v1/shippers").status_code == 200
     assert (
         client.post(
@@ -331,7 +330,7 @@ def test_cannot_assign_after_shipper_acceptance(client):
         json={"version": 1, "accepted": True},
     )
     assert response.status_code == 200
-    headers = login(client, "dispatch")
+    headers = login(client, "admin-peer")
     assert (
         client.post(
             "/api/v1/pickup-tasks/assigned/assign",
@@ -365,7 +364,7 @@ def test_dashboard_flow_uses_only_scoped_receipts_in_last_30_days(client):
     )
     db.commit()
     generator.close()
-    login(client, "dispatch")
+    login(client, "admin-peer")
     flow = client.get("/api/v1/dashboard").json()["flow"]
     assert len(flow) == 30
     assert sum(day["quantity"] for day in flow) == 1

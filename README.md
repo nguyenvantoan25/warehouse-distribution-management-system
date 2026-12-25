@@ -1,6 +1,16 @@
 # DistriFlow — báo cáo triển khai PostgreSQL
 
-Mã nguồn: [distriflow](./distriflow). Báo cáo nằm ngoài folder code. Cập nhật ngày 02/12/2026.
+Mã nguồn: [distriflow](./distriflow). Báo cáo nằm ngoài folder code. Cập nhật ngày 25/12/2026.
+
+**Làm mới giao diện web — mục 46:** nền navy/teal có họa tiết kho vận, sidebar tối,
+tiêu đề nổi bật; bảng và form vẫn nền trắng. Không thay đổi nghiệp vụ hoặc dữ liệu.
+
+**Mobile quét nhập — mục 45:** APK Android riêng, dùng phiên chỉ quét của tài khoản
+admin; tiến trình 0/100 → 1/100 → 100/100. Admin web theo dõi, không còn form quét nhập.
+
+**Quy cách kho hiện hành — mục 44:** 20 kệ × 5 tầng × 100 ô = 10.000 ô,
+mỗi ô một Thùng. Các mô tả 800 ô, sức chứa 500–900 hoặc một SKU/một vị trí ở phần
+lịch sử đã được thay thế; địa chỉ/tồn cũ được giữ riêng, không tự di chuyển.
 
 **Trạng thái mới:** theo yêu cầu sau đó của người dùng, database sử dụng đã được bổ sung
 bộ dữ liệu mẫu có đánh dấu `MAU-*` để thử đại lý (mục 24). Các ảnh chụp số đếm và mô tả
@@ -116,7 +126,7 @@ python -m app.setup.bootstrap --accounts-from-sqlite distriflow.db
 1. Đăng nhập admin, vào **Danh mục & vị trí → Kho**, nhập tên kho thực tế. Tài khoản admin được gán kho vừa khai báo; chưa hỗ trợ admin tạo thêm nhiều kho ngoài scope.
 2. Vào **Đối tác**, nhập supplier và chủ hàng/retailer thật.
 3. Trong Danh mục, nhập **SKU + tên hàng + đơn vị cơ sở**, **vị trí kho**, **quan hệ supplier/chủ hàng/SKU**.
-4. Vào **Tài khoản & phạm vi**, gán kho cho dispatch/shipper; gán kho và đúng tổ chức cho supplier/retailer. Tài khoản được thay đổi cần đăng nhập lại.
+4. Vào **Tài khoản & phạm vi**, gán kho cho admin/shipper; gán kho và đúng tổ chức cho supplier/retailer. Tài khoản được thay đổi cần đăng nhập lại.
 5. Supplier hoặc admin tạo yêu cầu nhập; admin duyệt, kiểm nhận hàng tốt/cách ly và xác nhận vị trí cất. Chỉ bước cất hàng mới tăng tồn.
 6. Retailer hoặc admin tạo yêu cầu xuất; admin duyệt giữ hàng, soạn và đóng kiện.
 7. Điều phối gán shipper nếu chọn DistriFlow. Shipper nhận, báo đến kho, đối chiếu đủ mã và xác nhận.
@@ -240,7 +250,7 @@ Test không dùng database nghiệp vụ để ghi chứng từ. Kiểm thử li
 
 ## 6. Các bảng PostgreSQL và ERD đã đối chiếu
 
-Đối chiếu trực tiếp ngày **28/11/2026** trên schema `public`: **30 bảng vật lý**, **155 cột**, **41 FOREIGN KEY**. Trong đó có 29 bảng ứng dụng (bao gồm bảng hạ tầng/legacy) và 1 bảng `alembic_version`. Migration `20261128_06` đang ở `head`; Alembic check không phát hiện lệch model/schema. Không chèn dữ liệu mẫu khi kiểm tra.
+Đối chiếu trực tiếp ngày **13/12/2026** trên schema `public`: **34 bảng vật lý**, **192 cột**, **59 FOREIGN KEY**. Trong đó có 33 bảng ứng dụng (bao gồm bảng hạ tầng/legacy) và 1 bảng `alembic_version`. Migration `20261213_16` đang ở `head`; Alembic check không phát hiện lệch model/schema. Không chèn dữ liệu mẫu khi kiểm tra. Bảng mới `user_avatars` được mô tả ở mục 66; các số đếm cũ bên dưới thuộc lịch sử triển khai.
 
 Nguồn kiểm chứng: [metadata database-schema.json](./docs/database-schema.json), [DDL đang tồn tại trong PostgreSQL](./distriflow/contracts/schema.postgresql.live.sql), [migration SQL để khởi tạo](./distriflow/contracts/schema.postgresql.sql). Toàn bộ cột và ràng buộc được mô tả ở **mục 11** cuối báo cáo.
 
@@ -312,6 +322,7 @@ Nguồn kiểm chứng: [metadata database-schema.json](./docs/database-schema.j
 | Bảng có thật trong PostgreSQL | Mục đích | Khóa chính |
 | --- | --- | --- |
 | `audit_logs` | Nhật ký trước/sau thao tác. | `id` |
+| `notification_reads` | Trạng thái đã đọc theo tài khoản và sự kiện. | `user_id, event_id` |
 | `command_receipts` | Chống lặp lệnh và replay kết quả. | `id` |
 | `stock_movements` | Lịch sử tồn legacy. | `id` |
 | `idempotency_requests` | Chống lặp legacy. | `id` |
@@ -319,9 +330,9 @@ Nguồn kiểm chứng: [metadata database-schema.json](./docs/database-schema.j
 
 ### ERD tổng thể và giới hạn được ghi đúng thực tế
 
-[Mở ERD toàn bộ 30 bảng](./docs/diagrams/erd-full.svg). Các file [DOT](./docs/diagrams/erd-full.dot) và [Mermaid](./distriflow/contracts/database.erd.mmd) có thể chỉnh sửa/tái xuất.
+[Mở ERD toàn bộ 34 bảng](./docs/diagrams/erd-full.svg). Các file [DOT](./docs/diagrams/erd-full.dot) và [Mermaid](./distriflow/contracts/database.erd.mmd) có thể chỉnh sửa/tái xuất.
 
-`users.warehouse_scope`, `pickup_tasks.warehouse_name`, `pickup_tasks.shipper_id`, `outbound_requests.shipper_id` và các actor/object ID dạng chuỗi **chưa có FK vật lý** nếu không được liệt kê trong metadata. ERD không tự nối chúng như đã có ràng buộc. `status`, `kind`, `side` là cột chuỗi, không phải PostgreSQL ENUM. Hai bảng legacy được giữ lại, không xóa lịch sử.
+`pickup_tasks.warehouse_name`, `pickup_tasks.shipper_id`, `outbound_requests.shipper_id` và các actor/object ID dạng chuỗi **chưa có FK vật lý** nếu không được liệt kê trong metadata. ERD không tự nối chúng như đã có ràng buộc. `status`, `kind`, `side` là cột chuỗi, không phải PostgreSQL ENUM. Hai bảng legacy được giữ lại, không xóa lịch sử.
 
 `inventory_balances` có CHECK không âm và đủ lượng giữ; reservation phải dương. Biên nhận duy nhất theo nhiệm vụ, ghi xuất duy nhất theo reservation và nhập duy nhất theo dòng nhập. Mục 11 liệt kê chính xác CHECK/UNIQUE/FK/index thực tế, không suy diễn thêm ràng buộc chưa triển khai.
 
@@ -441,7 +452,7 @@ sequenceDiagram
 | Inventory | Số dư theo owner/SKU/vị trí, lịch sử, khóa/mở lượng hàng | Admin quản lý; retailer chỉ tồn của mình |
 | Dispatch | Phân công shipper cùng kho, nhận và báo đến kho | Dispatch/admin; shipper đúng nhiệm vụ |
 | Handover | Quét đủ kiện, xác nhận hai bên, ghi xuất, biên nhận JSON/in chi tiết | Shipper được phân và admin kho |
-| Platform | Dashboard 30 ngày, audit API | Admin/dispatch xem dashboard; admin xem audit |
+| Platform | Dashboard 30 ngày, audit API | Admin xem dashboard và audit |
 
 Nguồn quyền: auth/access.py. Frontend dùng can(permission), router kiểm tra mọi matched route; backend kiểm tra độc lập. Sai quyền/phạm vi trả 403/404; version cũ/sai bước/xung đột trả 409.
 
@@ -502,7 +513,7 @@ DEFAULT dưới đây là DEFAULT ở database, không phải giá trị mặc �
 
 ### `access_sessions`
 
-Phiên đăng nhập, CSRF token và hạn sử dụng.
+Phiên đăng nhập, CSRF và hạn sử dụng. purpose=web giữ quyền thông thường; inbound-scanner giới hạn API chỉ quét nhập, không kế thừa quyền quản trị của tài khoản gốc.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -510,11 +521,13 @@ Phiên đăng nhập, CSRF token và hạn sử dụng.
 | `user_id` | `VARCHAR` | Không | FK | — |
 | `csrf_token` | `VARCHAR` | Không | — | — |
 | `expires_at` | `TIMESTAMP` | Không | — | — |
+| `purpose` | `VARCHAR(30)` | Không | — | 'web'::character varying |
 
 Ràng buộc đã kiểm tra:
 
 - PRIMARY KEY: `token_hash`.
 - FOREIGN KEY `user_id` → `users(id)`.
+- CHECK `ck_session_purpose`: `purpose::text = ANY (ARRAY['web'::character varying, 'inbound-scanner'::character varying]::text[])`.
 - INDEX `ix_access_sessions_user_id`: `user_id`.
 
 ### `alembic_version`
@@ -563,6 +576,49 @@ Ràng buộc đã kiểm tra:
 - PRIMARY KEY: `balance_id`.
 - FOREIGN KEY `balance_id` → `inventory_balances(id)`.
 - FOREIGN KEY `location_id` → `storage_locations(id)`.
+
+### `cartons`
+
+Mỗi dòng là một Thùng có QR riêng. slot_id UNIQUE là ô đang chiếm và được giải phóng khi xuất; location_id giữ địa chỉ lịch sử. Không backfill tồn cũ.
+
+| Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
+| --- | --- | --- | --- | --- |
+| `id` | `VARCHAR` | Không | PK | — |
+| `code` | `VARCHAR(80)` | Không | UK | — |
+| `sku_id` | `VARCHAR` | Không | FK | — |
+| `warehouse_id` | `VARCHAR` | Không | FK | — |
+| `inbound_line_id` | `VARCHAR` | Không | FK | — |
+| `location_id` | `VARCHAR` | Có | FK | — |
+| `balance_id` | `VARCHAR` | Có | FK | — |
+| `outbound_line_id` | `VARCHAR` | Có | FK | — |
+| `state` | `VARCHAR` | Không | — | — |
+| `inbound_scanned_at` | `TIMESTAMP` | Có | — | — |
+| `inbound_scanned_by` | `VARCHAR` | Có | FK | — |
+| `outbound_scanned_at` | `TIMESTAMP` | Có | — | — |
+| `outbound_scanned_by` | `VARCHAR` | Có | FK | — |
+| `slot_id` | `VARCHAR` | Có | FK, UK | — |
+
+Ràng buộc đã kiểm tra:
+
+- PRIMARY KEY: `id`.
+- FOREIGN KEY `balance_id` → `inventory_balances(id)`.
+- FOREIGN KEY `inbound_line_id` → `inbound_lines(id)`.
+- FOREIGN KEY `inbound_scanned_by` → `users(id)`.
+- FOREIGN KEY `location_id` → `storage_locations(id)`.
+- FOREIGN KEY `outbound_line_id` → `outbound_lines(id)`.
+- FOREIGN KEY `outbound_scanned_by` → `users(id)`.
+- FOREIGN KEY `sku_id` → `skus(id)`.
+- FOREIGN KEY `warehouse_id` → `warehouses(id)`.
+- FOREIGN KEY `slot_id` → `storage_locations(id)`.
+- UNIQUE: `code`.
+- UNIQUE: `slot_id`.
+- CHECK `ck_carton_active_slot`: `slot_id IS NULL OR location_id IS NOT NULL AND location_id::text = slot_id::text AND (state::text = ANY (ARRAY['stocked'::character varying, 'reserved'::character varying, 'quarantined'::character varying]::text[]))`.
+- CHECK `ck_carton_state`: `state::text = ANY (ARRAY['expected'::character varying, 'received'::character varying, 'quarantined'::character varying, 'stocked'::character varying, 'reserved'::character varying, 'issued'::character varying]::text[])`.
+- INDEX `ix_cartons_balance_id`: `balance_id`.
+- INDEX `ix_cartons_inbound_line_id`: `inbound_line_id`.
+- INDEX `ix_cartons_outbound_line_id`: `outbound_line_id`.
+- INDEX `ix_cartons_sku_id`: `sku_id`.
+- INDEX `ix_cartons_warehouse_id`: `warehouse_id`.
 
 ### `command_receipts`
 
@@ -692,6 +748,7 @@ Phiếu yêu cầu nhập, kho nhận, chủ hàng, supplier, trạng thái/vers
 | `version` | `INTEGER` | Không | — | — |
 | `note` | `TEXT` | Không | — | — |
 | `created_at` | `TIMESTAMP` | Không | — | — |
+| `carton_tracking` | `BOOLEAN` | Không | — | false |
 
 Ràng buộc đã kiểm tra:
 
@@ -750,6 +807,22 @@ Ràng buộc đã kiểm tra:
 - INDEX `ix_inventory_postings_balance_id`: `balance_id`.
 - INDEX `ix_inventory_postings_task_id`: `task_id`.
 
+### `notification_reads`
+
+Trạng thái đã đọc thông báo của từng tài khoản; khóa ghép user_id/event_id chống ghi trùng. Nội dung được chiếu từ sự kiện audit đã commit theo quyền hiện tại.
+
+| Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
+| --- | --- | --- | --- | --- |
+| `user_id` | `VARCHAR` | Không | PK, FK | — |
+| `event_id` | `VARCHAR` | Không | PK, FK | — |
+| `read_at` | `TIMESTAMP` | Không | — | — |
+
+Ràng buộc đã kiểm tra:
+
+- PRIMARY KEY: `user_id, event_id`.
+- FOREIGN KEY `event_id` → `audit_logs(id)`.
+- FOREIGN KEY `user_id` → `users(id)`.
+
 ### `organizations`
 
 Tổ chức nhà cung cấp, đại lý hoặc chủ sở hữu kho (WAREHOUSE).
@@ -805,7 +878,7 @@ Ràng buộc đã kiểm tra:
 
 ### `outbound_requests`
 
-Phiếu xuất cho đại lý (owner_id là bên nhận), phương án shipper, trạng thái/version.
+Phiếu xuất cho đại lý (owner_id là bên nhận), phương án shipper, trạng thái/version và ba mốc giao nhận kèm người xác nhận. Xuất kho không đồng nghĩa hoàn thành đơn.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -818,13 +891,28 @@ Phiếu xuất cho đại lý (owner_id là bên nhận), phương án shipper, 
 | `status` | `VARCHAR` | Không | — | — |
 | `version` | `INTEGER` | Không | — | — |
 | `created_at` | `TIMESTAMP` | Không | — | — |
+| `destination_arrived_at` | `TIMESTAMP` | Có | — | — |
+| `destination_arrived_by` | `VARCHAR` | Có | FK | — |
+| `delivered_at` | `TIMESTAMP` | Có | — | — |
+| `delivered_by` | `VARCHAR` | Có | FK | — |
+| `received_at` | `TIMESTAMP` | Có | — | — |
+| `received_by` | `VARCHAR` | Có | FK | — |
+| `carton_tracking` | `BOOLEAN` | Không | — | false |
 
 Ràng buộc đã kiểm tra:
 
 - PRIMARY KEY: `id`.
+- FOREIGN KEY `delivered_by` → `users(id)`.
+- FOREIGN KEY `destination_arrived_by` → `users(id)`.
+- FOREIGN KEY `received_by` → `users(id)`.
 - FOREIGN KEY `owner_id` → `organizations(id)`.
 - FOREIGN KEY `warehouse_id` → `warehouses(id)`.
 - UNIQUE: `code`.
+- CHECK `ck_delivery_arrival_actor`: `destination_arrived_at IS NULL) = (destination_arrived_by IS NULL`.
+- CHECK `ck_delivery_arrival_first`: `delivered_at IS NULL OR destination_arrived_at IS NOT NULL AND delivered_at >= destination_arrived_at`.
+- CHECK `ck_delivery_delivered_actor`: `delivered_at IS NULL) = (delivered_by IS NULL`.
+- CHECK `ck_delivery_received_actor`: `received_at IS NULL) = (received_by IS NULL`.
+- CHECK `ck_delivery_received_last`: `received_at IS NULL OR delivered_at IS NOT NULL AND received_at >= delivered_at`.
 - INDEX `ix_outbound_requests_owner_id`: `owner_id`.
 
 ### `outbound_tasks`
@@ -933,6 +1021,26 @@ Ràng buộc đã kiểm tra:
 - UNIQUE: `code`.
 - INDEX `ix_pickup_tasks_shipper_id`: `shipper_id`.
 
+### `sku_locations`
+
+Liên kết một SKU/một vị trí của quy cách cũ; chỉ giữ lịch sử, không dùng xếp ô một Thùng mới.
+
+| Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
+| --- | --- | --- | --- | --- |
+| `id` | `VARCHAR` | Không | PK | — |
+| `warehouse_id` | `VARCHAR` | Không | FK | — |
+| `sku_id` | `VARCHAR` | Không | FK | — |
+| `location_id` | `VARCHAR` | Không | FK, UK | — |
+
+Ràng buộc đã kiểm tra:
+
+- PRIMARY KEY: `id`.
+- FOREIGN KEY `location_id` → `storage_locations(id)`.
+- FOREIGN KEY `sku_id` → `skus(id)`.
+- FOREIGN KEY `warehouse_id` → `warehouses(id)`.
+- UNIQUE: `location_id`.
+- UNIQUE: `warehouse_id, sku_id`.
+
 ### `skus`
 
 Mã hàng, tên, đơn vị cơ sở, cấp lưu kho 1–5 (nullable) và chủ hàng.
@@ -994,7 +1102,7 @@ Ràng buộc đã kiểm tra:
 
 ### `storage_locations`
 
-Vị trí lưu hàng trong kho.
+Vị trí: layout 2 gồm 20 kệ × 5 tầng × 100 ô, một Thùng/ô; layout 1 giữ địa chỉ cũ. is_blocked khóa nhập/xếp mới, không giữ tồn hay ngăn xuất; version chống sửa đồng thời.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -1005,14 +1113,18 @@ Vị trí lưu hàng trong kho.
 | `rack_level` | `INTEGER` | Có | — | — |
 | `rack_bay` | `INTEGER` | Có | — | — |
 | `rack_depth` | `INTEGER` | Có | — | — |
+| `layout_version` | `INTEGER` | Không | — | 1 |
+| `is_blocked` | `BOOLEAN` | Không | — | false |
+| `version` | `INTEGER` | Không | — | 1 |
 
 Ràng buộc đã kiểm tra:
 
 - PRIMARY KEY: `id`.
 - FOREIGN KEY `warehouse_id` → `warehouses(id)`.
 - UNIQUE: `warehouse_id, code`.
-- UNIQUE: `warehouse_id, rack_row, rack_level, rack_bay, rack_depth`.
-- CHECK `ck_storage_rack_coordinate`: `rack_row IS NULL AND rack_level IS NULL AND rack_bay IS NULL AND rack_depth IS NULL OR rack_row IS NOT NULL AND rack_level IS NOT NULL AND rack_bay IS NOT NULL AND rack_depth IS NOT NULL AND rack_row >= 1 AND rack_row <= 8 AND rack_level >= 1 AND rack_level <= 10 AND rack_bay >= 1 AND rack_bay <= 10 AND rack_depth = 1`.
+- UNIQUE: `warehouse_id, layout_version, rack_row, rack_level, rack_bay, rack_depth`.
+- CHECK `ck_storage_layout_version`: `layout_version = ANY (ARRAY[1, 2])`.
+- CHECK `ck_storage_rack_coordinate`: `rack_row IS NULL AND rack_level IS NULL AND rack_bay IS NULL AND rack_depth IS NULL OR rack_row IS NOT NULL AND rack_level IS NOT NULL AND rack_bay IS NOT NULL AND rack_depth IS NOT NULL AND rack_depth = 1 AND (layout_version = 1 AND rack_row >= 1 AND rack_row <= 8 AND rack_level >= 1 AND rack_level <= 10 AND rack_bay >= 1 AND rack_bay <= 10 OR layout_version = 2 AND rack_row >= 1 AND rack_row <= 20 AND rack_level >= 1 AND rack_level <= 5 AND rack_bay >= 1 AND rack_bay <= 100)`.
 
 ### `supply_relationships`
 
@@ -1035,7 +1147,7 @@ Ràng buộc đã kiểm tra:
 
 ### `users`
 
-Tài khoản, hash mật khẩu, vai trò và phạm vi kho.
+Tài khoản, hash đăng nhập, bản mật khẩu mã hóa tùy chọn để admin xác thực lại khi xem, vai trò. Kho vận hành được xác định ở cấp hệ thống, không lưu trên tài khoản. Không lưu mật khẩu nguyên văn.
 
 | Cột | Kiểu PostgreSQL | NULL | Khóa | DEFAULT tại DB |
 | --- | --- | --- | --- | --- |
@@ -1043,11 +1155,11 @@ Tài khoản, hash mật khẩu, vai trò và phạm vi kho.
 | `username` | `VARCHAR` | Không | UK | — |
 | `password_hash` | `VARCHAR` | Không | — | — |
 | `role` | `VARCHAR` | Không | — | — |
-| `warehouse_scope` | `VARCHAR` | Không | — | — |
 | `active` | `BOOLEAN` | Không | — | — |
 | `display_name` | `VARCHAR` | Có | — | — |
 | `deleted_at` | `TIMESTAMP` | Có | — | — |
 | `version` | `INTEGER` | Không | — | 1 |
+| `password_ciphertext` | `VARCHAR` | Có | — | — |
 
 Ràng buộc đã kiểm tra:
 
@@ -1120,7 +1232,6 @@ flowchart TB
 | Vai trò | Trang chủ sau đăng nhập | Chức năng trong cổng |
 | --- | --- | --- |
 | WAREHOUSE_ADMIN | `/admin/dashboard` | Danh mục, đối tác, tài khoản/phạm vi, nhập/xuất/tồn kho, điều phối, bàn giao |
-| DISPATCH_MANAGER | `/admin/dashboard` | Tổng quan, phiếu bàn giao, điều phối; không được quản lý danh mục/tài khoản |
 | SUPPLIER | `/supplier/inbounds` | Tạo và theo dõi yêu cầu nhập trong phạm vi quan hệ cung ứng |
 | RETAILER_OWNER | `/retailer/outbounds` | Tạo/theo dõi/hủy yêu cầu xuất hợp lệ, xem tồn và giao dịch của mình |
 | SHIPPER | `/shipper/tasks` hoặc Android | Nhiệm vụ được phân, nhận nhiệm vụ, đến kho, đối chiếu và xác nhận bàn giao |
@@ -2295,3 +2406,1278 @@ và quy tắc nhập–xuất–bàn giao. Không thêm dữ liệu nghiệp v�
   [checksum và trạng thái kiểm chứng](distriflow/artifacts/shipper-build.json).
 
 Sites được dùng ở chế độ local theo cấu trúc dự án; không publish hoặc đổi hosting.
+
+## 31. Gộp role điều phối vào admin — 03/12/2026
+
+Theo yêu cầu mới, hệ thống còn **4 role**: `WAREHOUSE_ADMIN`, `SUPPLIER`,
+`RETAILER_OWNER`, `SHIPPER`. Admin quản lý kho và điều phối trên cùng cổng `/admin`;
+menu **Điều phối vận chuyển** và module/API dispatch vẫn giữ, chỉ bỏ role điều phối riêng.
+Quyết định này thay thế danh sách 5 tác nhân trong đặc tả Excel ban đầu; chỉ đối chiếu
+file đặc tả theo hướng dẫn Spreadsheets, không sửa workbook. Sites dùng ở chế độ local,
+không đăng ký hoặc publish website mới.
+
+### Tài khoản và chuyển đổi
+
+- Migration `20261203_07` chuyển mọi tài khoản `DISPATCH_MANAGER` thành `WAREHOUSE_ADMIN`,
+  tăng version, thu hồi phiên cũ và ghi audit `account.role.merge` trong cùng giao dịch.
+- Giữ nguyên ID, username, mật khẩu/hash, trạng thái hoạt động/xóa mềm, phạm vi kho,
+  liên kết và lịch sử. Tài khoản tên `dispatch` cũ vẫn đăng nhập bằng mật khẩu cũ,
+  nhưng có đầy đủ quyền admin trong kho đã gán. Không gộp hai ID thành một hoặc xóa tài khoản.
+- Đã chuyển **1 tài khoản** trên PostgreSQL đang dùng; lúc chuyển không có phiên cũ
+  của tài khoản này. Đã so sánh trước/sau: các trường tài khoản khác không đổi; số lượng
+  bản ghi nghiệp vụ giữ nguyên; thêm đúng một log đổi role.
+- `accounts.local.json` chỉ thay trường role tương ứng, không thay mật khẩu. Cấu hình
+  khởi tạo SQLite không tạo dispatch riêng nữa; import tài khoản từ SQLite cũ chuyển
+  role cũ sang admin để tránh tái tạo role đã bỏ trên database mới.
+- Role cũ không còn trong backend `ROLE_ACCESS`, frontend portal guard hay nhãn role.
+  Supplier/đại lý/shipper vẫn không được gọi API quản trị hoặc truy cập kho ngoài phạm vi.
+- Migration không tự downgrade: không thể đoán an toàn quyền nào cần thu hồi sau khi
+  tài khoản đã thao tác dưới quyền admin. Cần rà soát quyền cụ thể nếu muốn đổi ngược.
+
+### Kiểm chứng
+
+- Backend SQLite: **96 passed, 4 skipped**; test điều kiện PostgreSQL/concurrency không
+  được tính là đã chạy trong suite SQLite. Có cảnh báo deprecation hiện hữu.
+- PostgreSQL riêng `distriflow_module_tests`: **12 passed** cho access và migration;
+  kiểm tra giữ mật khẩu/phạm vi, tài khoản bị khóa không tự mở lại, chỉ thu hồi phiên
+  của tài khoản đổi role, audit đúng một lần và không đổi nhiệm vụ hiện có.
+- Web: type-check, build và **42 unit tests** đạt; **36 browser tests** đạt cho 4 role,
+  cả luồng nhập → xuất → điều phối bởi admin → shipper → kho chốt bàn giao, responsive,
+  popup và phân trang. Các fixture không còn tạo role dispatch riêng.
+- Đã đăng nhập API thật qua proxy web cho cả `admin` và username cũ `dispatch`: trả
+  `WAREHOUSE_ADMIN`, có quyền điều phối/bàn giao/quản lý tài khoản; đăng xuất các phiên
+  kiểm tra ngay sau đó. Không đưa mật khẩu/token vào báo cáo hoặc đầu ra công cụ.
+- Ruff chưa có trong môi trường nên chưa chạy Python lint. Không thay đổi Android,
+  API schema hay bảng nghiệp vụ; `docs/database-schema.json` và `docs/database-status.json`
+  cập nhật revision/tình trạng quan sát thực tế.
+
+Để áp dụng ở môi trường khác: chạy `python -m app.setup.migrate` từ `backend`, khởi động
+lại backend, tải lại frontend và đăng nhập lại. Không chạy seed để áp dụng thay đổi role.
+
+## 32. Tự đồng bộ dữ liệu giữa các tài khoản — 03/12/2026
+
+Rà soát ban đầu: chưa có WebSocket, SSE hoặc polling tự động; dữ liệu chỉ tải khi mở
+trang, bấm Làm mới hoặc sau thao tác của chính phiên đó. Popup/chuông ở mục 30 không
+phải thông báo liên tài khoản. Đã bổ sung đồng bộ cho các màn hình nghiệp vụ hiện có.
+
+| Phạm vi | Cơ chế cập nhật khi đang sử dụng |
+| --- | --- |
+| Admin | Phiếu nhập/xuất, điều phối, đối chiếu/bàn giao, dashboard, danh mục/cung ứng, tài khoản/phạm vi, tồn/giao dịch và bản đồ vị trí |
+| Nhà cung cấp | Trạng thái phiếu nhập và các mã hàng được admin cấp |
+| Đại lý | Danh mục, tồn khả dụng, phiếu xuất/tiến độ; cập nhật khả dụng của phiếu đang soạn mà không tự sửa số lượng |
+| Shipper web | Nhiệm vụ được giao, tiến độ đối chiếu, xác nhận kho và trạng thái biên nhận |
+| Shipper Android | Đọc lại nhiệm vụ mỗi 5 giây khi Activity đang mở, không nhập liệu/quét/xác nhận và không còn lệnh chưa rõ kết quả |
+
+### Backend và frontend
+
+- `GET /api/v1/realtime/events`: SSE dùng cookie phiên HttpOnly hiện hành, không đưa
+  token vào URL. Mỗi vòng kiểm tra xác thực lại phiên/tài khoản và tính fingerprint
+  từ các projection REST **đã lọc theo quyền/phạm vi hiện có**, không dùng bộ đếm audit
+  toàn hệ thống. Chỉ gửi tên nhóm dữ liệu thay đổi, không gửi chứng từ, mật khẩu hoặc token.
+- Server kiểm tra khoảng **3 giây/lần**, sau đó phát tín hiệu; frontend tải lại nhóm
+  liên quan qua API sẵn có. Đây là **near-realtime**, độ trễ còn phụ thuộc truy vấn/mạng,
+  không cam kết tức thời dưới một giây. `GET /api/v1/realtime/revision` hỗ trợ kiểm tra
+  fingerprint có xác thực, mô tả trong `contracts/openapi.json`.
+- Mỗi lần kiểm tra dùng một DB session ngắn và đóng trước khi chờ; stream có thời hạn
+  120 giây rồi nối lại. Không có event bus chỉ nằm trong RAM của một worker, nên các
+  worker/instance cùng đọc PostgreSQL vẫn nhận ra thay đổi đã commit.
+- `shared/realtime/client.ts` quản lý một SSE cho mỗi tab đang hoạt động; đóng khi ẩn
+  tab/mất mạng/đăng xuất, tự nối lại với backoff tối đa 30 giây. Handshake luôn làm mới
+  dữ liệu để bù thay đổi trong lúc mất kết nối, không cần lưu lịch sử event để replay.
+- `useLiveRefresh` gom các tín hiệu, cập nhật nền không remount trang, giữ bộ lọc/phân
+  trang/lựa chọn hợp lệ. Hoãn khi có lệnh đang gửi, popup xác nhận, modal chọn số lượng,
+  form kiểm nhận chưa xong hoặc phiếu xuất đang chờ xác định kết quả. Không tự gửi lệnh.
+- Form kiểm nhận chỉ reset theo ID/version phiếu, không reset vì danh sách khác đổi.
+  Khi ghi chú/số lượng còn chỉnh dở, hiển thị có cập nhật đang chờ; người dùng hoàn tất
+  hoặc bỏ phần đang chỉnh để đồng bộ. Backend vẫn kiểm tra version và giữ/chốt tồn.
+- Chuông có trạng thái kết nối và thông báo khi nhóm phiếu/nhiệm vụ thực sự thay đổi,
+  giảm lặp theo nhóm trong 15 giây; lịch sử vẫn chỉ ở RAM của phiên. Thu hồi phiên hoặc
+  khóa tài khoản sẽ kết thúc stream và đưa web về đăng nhập.
+
+### Android và giới hạn
+
+APK mới **0.4.0-debug, versionCode 6** tự đọc nhiệm vụ khi ứng dụng ở foreground, so
+sánh dữ liệu rồi mới vẽ lại. Không làm mất ô mã kiện đang nhập, không vẽ lại dưới popup
+xác nhận và không tự retry POST chưa rõ kết quả. Mất đồng bộ đánh dấu dữ liệu không
+còn mới, khóa thao tác cần xác nhận; nhận lại dữ liệu hợp lệ mới mở lại.
+
+**Chưa có FCM/Web Push khi đóng app, email/SMS, inbox thông báo lưu PostgreSQL hoặc
+offline queue bền vững.** Polling Android không phải push nền. Web ẩn tab tạm ngưng và
+tải lại khi mở. Đồng bộ là trạng thái mới nhất, không phải một bản tin cho mọi bước
+trung gian trong cùng khoảng 3 giây. Các biểu mẫu vẫn được kiểm tra lại trên server.
+
+Không thay dữ liệu kho, tài khoản hoặc bảng DB cho tính năng này. Chưa đo tải lớn:
+fingerprint hiện đọc projection danh sách, sẽ cần tối ưu/outbox khi số bản ghi hoặc
+người dùng tăng. Reverse proxy triển khai thật cần cho phép SSE, tắt buffering/cache
+và không cắt stream quá sớm; môi trường local được kiểm tra qua proxy Vite.
+
+### Kiểm chứng
+
+- Backend: **107 passed, 4 skipped** trong SQLite; **11 test realtime đạt trên PostgreSQL**
+  riêng. Kiểm tra 4 role, fingerprint ổn định/không lộ nội dung, kho/nhiệm vụ khác,
+  cookie auth, SSE header, thay đổi dữ liệu và thu hồi phiên/khóa tài khoản.
+- Web: **49 unit tests**, type-check/build đạt; **41 browser tests** tổng cộng, gồm
+  **5 browser test realtime nhiều phiên**
+  cho gửi/duyệt nhập, giữ form đang sửa, danh mục/tồn đại lý, mất mạng–nối lại, điều phối–
+  quét–chốt bàn giao và thu hồi phiên; chạy cùng bộ kiểm thử nghiệp vụ/popup/phân trang
+  bằng `pnpm run test:feedback`. Dùng SQLite/cổng 8004–5176 riêng, không seed vào kho thật.
+- Android assemble/app test APK, lint và **29 JVM tests** đạt; **chưa kiểm chứng UI,
+  polling, camera trên thiết bị Android**. Ruff chưa có trong môi trường; không tự nâng
+  thư viện/toolchain để chạy lint. [APK](distriflow/artifacts/DistriFlow-Shipper-debug.apk),
+  [metadata/checksum](distriflow/artifacts/shipper-build.json).
+
+
+## 33. Hoàn thành giao hàng phải có xác nhận của đại lý
+
+Cập nhật theo yêu cầu ngày 03/12/2026: mở rộng từ bàn giao tại kho sang giao cho đại lý. Quy tắc mới thay thế giới hạn kết thúc tại kho trong đặc tả cũ. Không triển khai thanh toán, COD hoặc GPS.
+
+### Luồng và tác động tồn kho
+
+| Trạng thái | Người thực hiện | Ý nghĩa | Tác động tồn |
+| --- | --- | --- | --- |
+| `packed` | Kho | Đã đóng kiện, chờ bàn giao | Chỉ giữ hàng |
+| `handed_over` | Shipper nhận tại kho và kho xác nhận | Đã xuất kho, đang giao; **chưa hoàn thành đơn** | Ghi xuất đúng một lần |
+| `destination_arrived` | Shipper được phân công | Tự khai báo đã đến đại lý, không phải bằng chứng GPS | Không thay đổi |
+| `delivered` | Shipper được phân công | Đã giao hàng, chờ đại lý kiểm tra/xác nhận | Không thay đổi |
+| `completed` | Tài khoản đại lý thuộc bên nhận của phiếu | Đại lý đã xác nhận nhận đủ; đơn hoàn thành | Không thay đổi |
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> packed
+    state "Đã đóng kiện" as packed
+    state "Chờ kho xác nhận" as pendingConfirmations
+    state "Đã xuất kho - Đang giao" as handedOver
+    state "Đã đến đại lý" as destinationArrived
+    state "Đã giao - Chờ đại lý" as delivered
+    state "Hoàn thành" as completed
+    packed --> pendingConfirmations: Shipper nhận hàng
+    pendingConfirmations --> handedOver: Kho ghi xuất
+    handedOver --> destinationArrived: Shipper đến nơi
+    destinationArrived --> delivered: Shipper giao hàng
+    delivered --> completed: Đại lý nhận hàng
+    completed --> [*]
+```
+
+### Cấu trúc triển khai
+
+- Backend tách riêng `backend/app/modules/delivery/{router,service,projections}.py`; không đưa logic giao hàng vào giao dịch trừ tồn.
+- Mỗi bước kiểm tra role, phiếu thuộc phạm vi, version và thứ tự; shipper chỉ thao tác nhiệm vụ của chính mình. Đại lý chỉ xác nhận phiếu có `owner_id` thuộc tổ chức của mình và đúng kho. Admin/nhà cung cấp/shipper không xác nhận thay đại lý.
+- Ghi thời điểm UTC bằng `timestamptz` và ID người xác nhận; audit trước/sau; cập nhật đồng thời task và phiếu xuất. Khóa task rồi khóa phiếu theo cùng thứ tự, chống cập nhật đồng thời. Gửi lại cùng Idempotency-Key trả kết quả cũ; lệnh mới trùng bước bị chặn.
+- Mốc bàn giao tại kho và biên nhận vẫn được bảo toàn khi tiến sang bước giao đại lý; không tạo lại bút toán/biên nhận và không thay đổi tồn ở các mốc giao nhận.
+- Realtime dùng các topic `tasks` và `outbound` hiện có: admin, shipper, đại lý nhận cập nhật theo phạm vi.
+
+### API
+
+| Endpoint POST | Quyền | Version gửi lên |
+| --- | --- | --- |
+| `/api/v1/pickup-tasks/{id}/destination-arrive` | `delivery.update` - SHIPPER được phân công | Task version |
+| `/api/v1/pickup-tasks/{id}/delivery-confirm` | `delivery.update` - SHIPPER được phân công | Task version |
+| `/api/v1/outbound-requests/{id}/confirm-receipt` | `delivery.receive` - RETAILER_OWNER bên nhận | Phiếu xuất version |
+
+Body chỉ chứa `version`; không cho client tự khai người xác nhận hoặc thời gian. Cần cookie session, X-CSRF-Token, Idempotency-Key như các lệnh nghiệp vụ khác.
+
+### Cách sử dụng
+
+1. Kho thực hiện soạn, đóng kiện và phân công; shipper nhận việc, đến kho, đối chiếu kiện, xác nhận nhận. Kho xác nhận để ghi xuất như trước.
+2. Trên web shipper hoặc APK **0.5.0-debug / versionCode 7**, mở nhiệm vụ, bấm **Tôi đã đến đại lý**, rồi **Xác nhận đã giao hàng**. Cả hai bước có popup xác nhận.
+3. Đại lý mở **Quản lý phiếu xuất → Phiếu đã gửi → mã phiếu**, đối chiếu hàng thực nhận rồi bấm **Xác nhận đã nhận hàng**. Nút chỉ hiện khi shipper đã báo giao.
+4. Admin xem trạng thái tại **Xuất kho** hoặc chi tiết **Phiếu bàn giao**; ba mốc và thời gian xác nhận hiển thị riêng. Shipper chỉ đưa đơn `completed` vào Lịch sử hoàn thành.
+
+### PostgreSQL và ERD
+
+Migration `20261203_08` đã áp dụng: thêm sáu cột nullable trên `outbound_requests`: `destination_arrived_at/by`, `delivered_at/by`, `received_at/by`. Ba cột `_by` là FK đến `users.id`; năm CHECK bảo đảm thời gian/người đi đôi và thứ tự đến → giao → nhận. Không tạo dữ liệu mẫu và không tự backfill xác nhận vào phiếu cũ.
+
+- [ERD nhóm xuất kho](docs/diagrams/erd-outbound.svg), [ERD đầy đủ](docs/diagrams/erd-full.svg), [Mermaid](distriflow/contracts/database.erd.mmd).
+- [Metadata PostgreSQL](docs/database-schema.json), từ điển chi tiết ở mục 11; [DDL bổ sung](distriflow/contracts/delivery-migration.sql), [OpenAPI](distriflow/contracts/openapi.json).
+- Các phiếu cũ `handed_over` giữ nguyên đã xuất kho; phải xác nhận giao/nhận thật để chuyển hoàn thành. Phiếu legacy không liên kết đơn xuất/đại lý không được tự suy đoán bên nhận.
+
+### Kiểm chứng
+
+- Backend toàn bộ: 115 tests đạt, 5 bỏ qua (các kiểm thử riêng PostgreSQL); bộ delivery mới đạt 9/9 trên PostgreSQL, gồm hai lệnh đồng thời chỉ ghi một lần, quyền chéo, sai thứ tự/version, khóa tài khoản và replay.
+- PostgreSQL: migration ở head `20261203_08`; `alembic check` không phát hiện lệch model/schema. Bộ delivery + realtime đạt 19 tests; delivery + schema-report đạt 12 tests (gồm case đồng thời bổ sung).
+- Frontend: type-check/build và 49 unit tests đạt. 31 E2E module/phân trang/popup đạt; chỉ số Hoàn thành trên dashboard chỉ tính đơn có đại lý xác nhận. 5 E2E realtime đạt, có luồng thực trên database kiểm thử riêng từ nhập → xuất → shipper giao → đại lý nhận; ba phiên tự đồng bộ và tồn không bị trừ thêm.
+- Android: assembleDebug, lintDebug, assembleDebugAndroidTest và 32 JVM tests đạt; APK đã cập nhật tại `distriflow/artifacts/DistriFlow-Shipper-debug.apk`. Chưa kiểm chứng UI/camera trên điện thoại thật; không tự cài lên thiết bị.
+
+Giới hạn kiểm tra lint: frontend chưa có `eslint.config.*`, môi trường Python chưa cài Ruff nên hai lệnh lint này chưa chạy được; không coi là đã đạt lint. Android lintDebug đã đạt.
+
+Sơ đồ trạng thái được giới hạn vào các bước có thật trong code; ERD sinh lại từ PostgreSQL thay vì thêm quan hệ suy đoán. Các kiểm thử nghiệp vụ không gửi phiếu thử vào database đang sử dụng.
+
+
+## 34. Admin xem mật khẩu tài khoản được quản lý
+
+Theo yêu cầu người dùng, admin có thể xem lại mật khẩu trong form sửa tài khoản shipper, nhà cung cấp và đại lý. Không hiển thị hash như mật khẩu và không tự đổi mật khẩu cũ để lấp trường trống.
+
+### Cách sử dụng
+
+- Vào **Tài khoản & đối tác → chọn nhóm → Sửa tài khoản → Xem mật khẩu hiện tại**.
+- Nhập **mật khẩu của admin đang đăng nhập**, bấm **Xác thực và xem**. Mật khẩu tài khoản được chọn hiện ở ô chỉ đọc riêng, không điền vào ô Mật khẩu mới và không tự gửi lại khi lưu hồ sơ.
+- Tự ẩn sau 30 giây, khi đổi tài khoản/đóng form/rời cửa sổ/tab. Có nút Ẩn mật khẩu. Khi tạo/đặt lại mật khẩu có thêm nút Hiện/Ẩn mật khẩu đang nhập.
+- Với tài khoản chỉ còn hash, nút xem bị vô hiệu và hướng dẫn đặt lại một lần. Không thể khôi phục từ hash. Để trống Mật khẩu mới vẫn giữ nguyên mật khẩu hiện tại.
+
+### Lưu trữ và quyền truy cập
+
+- Đăng nhập vẫn dùng hash scrypt trong `users.password_hash`. Migration `20261203_09` thêm `users.password_ciphertext VARCHAR NULL` cho bản mã hóa có thể giải mã khi admin xác thực lại; không có backfill ngẫu nhiên trong migration.
+- Bản mã hóa chứa ID tài khoản, kiểm tra khớp ID và hash đăng nhập khi giải mã. Nếu mật khẩu được đổi ngoài luồng hoặc khóa bị đổi, không hiển thị bản cũ; yêu cầu đặt lại. Xóa tài khoản sẽ xóa bản mã hóa, giữ nguyên lịch sử nghiệp vụ.
+- `ACCOUNT_PASSWORD_KEY` cấu hình trong môi trường hoặc `backend/.env` đã bị Git bỏ qua; không đặt vào frontend, OpenAPI hay nhật ký. Không tự sinh khóa mỗi lần chạy server và không thay khóa cũ một cách tùy tiện. Giữ bản sao khóa riêng và kiểm soát quyền đọc cả database lẫn khóa.
+- Mã hóa dùng Fernet của thư viện cryptography hiện có trong môi trường, được khai báo phụ thuộc để cài đặt nhất quán. Ai có khóa có thể giải mã; mất khóa thì không giải mã được, nhưng đăng nhập bằng hash vẫn hoạt động. [Tài liệu Fernet chính thức](https://cryptography.io/en/latest/fernet/).
+- Đây là lựa chọn lưu bản mật khẩu có thể phục hồi theo yêu cầu quản trị, tăng rủi ro so với chỉ lưu hash. Không xem đây là cơ chế khôi phục an toàn tương đương hash một chiều. Khi triển khai qua mạng phải dùng HTTPS và bảo vệ khóa như một bí mật quản trị.
+
+### API và audit
+
+`POST /api/v1/directory/{user_id}/password/reveal`: body `version`, `admin_password`; yêu cầu cookie session, CSRF và quyền `accounts.manage`. Chỉ tài khoản trong ba nhóm được quản lý và đúng phạm vi kho; không xem mật khẩu admin hoặc tài khoản đã xóa. Giới hạn 5 lần xác thực sai trong 15 phút theo admin, lưu trong DB để không phụ thuộc bộ đếm một process.
+
+- Chỉ endpoint xem mới trả mật khẩu; các API danh sách, CRUD, auth, realtime chỉ có cờ `passwordViewAvailable`, không có plaintext/ciphertext/hash.
+- Phản hồi xem có `Cache-Control: no-store, private`; frontend dùng `cache: no-store`. Không đi qua command receipts, không lưu vào localStorage/sessionStorage hoặc thông báo.
+- Ghi audit `directory.password.view` chỉ gồm người xem, tài khoản được xem và việc đã xem. Audit xác thực sai không chứa mật khẩu. Không ghi bản trả lời chứa bí mật vào bảng idempotency.
+
+### Chuyển đổi local có kiểm chứng
+
+`python -m app.setup.import_viewable_passwords` chỉ đọc `accounts.local.json` trên máy chủ, so mật khẩu với hash đăng nhập, chỉ nhập bản mã hóa khi khớp và chưa có bản lưu. Không đổi hash/mật khẩu đăng nhập, không nhập mật khẩu admin, không in bí mật ra console.
+
+Lần áp dụng này: nhập **1 tài khoản `retailer`** có bản khớp. `pepsi` và `shipper` không có bản khớp theo username trong file nên giữ nguyên và không suy đoán mật khẩu. Mật khẩu tạo/đặt lại sau đó bằng giao diện hoặc CLI `app.manage` sẽ lưu bản mã hóa nếu có khóa cấu hình. Không tự sửa `accounts.local.json`.
+
+### File và kiểm thử
+
+- Backend: `directory/passwords.py`, schemas/router/service; `auth/models.py`; migration `20261203_09`; `setup/import_viewable_passwords.py`; CLI `manage.py`.
+- Frontend: `AccountPasswordViewer.vue` tách biệt với `DirectoryPage.vue`; dữ liệu xem chỉ tồn tại trong RAM giao diện, không coi việc xem là thay đổi mật khẩu.
+- Backend toàn bộ: **125 đạt, 5 bỏ qua**; bộ directory/password: **22 đạt**; riêng password **10 đạt trên PostgreSQL**. Kiểm tra xác thực/quyền/phạm vi, giữ mật khẩu khi sửa tên, reset, thiếu khóa/sai khóa, hash thay đổi, giới hạn sai, audit không lộ bí mật và import chỉ khi khớp.
+- Frontend: type-check/build và **49 unit tests đạt**; E2E kiểm tra hiện/ẩn, xác thực sai/đúng, không sửa mật khẩu khi lưu tên, không lưu trình duyệt và tài khoản legacy không có mật khẩu giả.
+- PostgreSQL ở head `20261203_09`, `alembic check` không phát hiện lệch model/schema. Metadata, từ điển ở mục 11, ERD và OpenAPI đã cập nhật; không tạo phiếu nghiệp vụ thử trên database đang sử dụng.
+- Giới hạn lint có sẵn: chưa có `eslint.config.*` và chưa cài Ruff; không báo hai bước này đã đạt.
+
+
+## 35. Làm mới giao diện đăng nhập (08/12/2026)
+
+- Nền ảnh kho toàn màn hình, dùng ảnh sẵn có `frontend/public/retailer/warehouse.jpg`; lớp phủ xanh đậm để chữ dễ đọc, không phụ thuộc ảnh từ dịch vụ bên ngoài.
+- Desktop bố cục hai cột: phần nhận diện TTH Logistics bên trái, form trắng bên phải. Mobile thu gọn phần giới thiệu, ưu tiên form; giữ logo đã làm sạch.
+- Input có nhãn, icon, trạng thái focus và autocomplete. Nút hiện/ẩn mật khẩu là `type=button`, không gửi form; Enter vẫn đăng nhập. Khóa thao tác trong lúc gửi và chặn gửi lặp khi đang xử lý.
+- Giữ API đăng nhập, phân quyền và điều hướng bốn vai trò; không thay tài khoản, mật khẩu hoặc dữ liệu PostgreSQL. Không thêm nút quên mật khẩu/đăng ký giả chưa có API.
+- CSS đăng nhập nằm tại `frontend/src/features/auth/LoginPage.vue`, bỏ lớp theme đăng nhập cũ gây trùng lặp trong `portal-theme.css`; không đổi theme các cổng khác.
+- Đã build/type-check, 49 unit tests và 7 E2E trình duyệt đạt. Kiểm tra nền/logo, bố cục 1440/1024/390/360px, đăng nhập bằng Enter, hiện/ẩn mật khẩu, lỗi API và đăng nhập bốn vai trò.
+- Đã xem ảnh chụp: [desktop](docs/screenshots/branding/login-1440.png), [tablet](docs/screenshots/branding/login-1024.png), [mobile](docs/screenshots/branding/login-390.png). Web hiện phục vụ ở http://127.0.0.1:5173/login.
+
+## 36. Bản đồ kho vị trí 2D (08/12/2026)
+
+Vào **Tồn kho → Bản đồ 800 vị trí** bằng tài khoản quản trị kho.
+
+- Mặc định là mặt bằng 2D: 8 hàng kệ × 10 cột tại tầng đang chọn, tương ứng 80 vị trí/tầng. Bộ chọn 10 tầng bao phủ đủ 800 vị trí kệ đơn, không nhân đôi chiều sâu.
+- Giữ chế độ **Mặt đứng hàng**: chọn một trong 8 hàng để xem đồng thời 10 tầng × 10 cột. Tầng 10 ở trên, tầng 1 ở dưới.
+- Trạng thái lấy từ API tồn kho hiện có, có màu, biểu tượng và nhãn: xanh lá = có hàng; vàng = có hàng đã giữ; đỏ/hồng = có hàng không khả dụng; trắng/xám = chưa ghi nhận hàng; nét đứt = tọa độ chưa khai báo. “Không khả dụng” là trạng thái của hàng tại vị trí, không khẳng định kệ bị hỏng hay bị khóa.
+- Chú giải hiển thị số vị trí theo trạng thái trong toàn kho, bấm để lọc và bấm lần nữa để bỏ lọc. Một vị trí có nhiều trạng thái áp dụng ưu tiên không khả dụng → đã giữ → có hàng, không đếm trùng.
+- Tìm theo mã vị trí, SKU, tên hàng hoặc chủ hàng trên toàn kho; có kết quả để chuyển tới đúng hàng/tầng. Các ô không phù hợp được làm mờ, không xóa hoặc đổi trạng thái dữ liệu.
+- Bấm ô để xem mã, tọa độ, từng SKU, chủ hàng và số lượng tồn ghi sổ/khả dụng/đã giữ/không khả dụng theo đơn vị thực tế. Giữ vị trí đang chọn khi nhận cập nhật tồn kho trực tiếp.
+- Khi tải lại lỗi, giữ dữ liệu thành công gần nhất và hiện cảnh báo có thể chưa cập nhật; không hiển thị lỗi thành kho trống. Điện thoại cuộn ngang riêng vùng bản đồ, không làm tràn trang; các ô dùng nút có nhãn và focus bàn phím.
+
+Đây là **bố cục logic, không theo tỷ lệ đo đạc**. Khoảng cách giữa các hàng mang tính minh họa; không tự bịa cổng, khu vực nhập/xuất hoặc lối đi thực tế. Không đổi schema PostgreSQL, không di chuyển hàng, không tạo tồn kho. Khai báo vị trí còn thiếu vẫn cần thao tác và xác nhận riêng; tọa độ chưa khai báo không được coi là vị trí trống đã tồn tại.
+
+### Cấu trúc phần thay đổi
+
+- `frontend/src/features/inventory/RackMap.vue`: điều phối dữ liệu, hai chế độ xem, chọn tầng/hàng, tìm kiếm, lọc, thống kê và chi tiết; dùng API và cơ chế realtime sẵn có.
+- `frontend/src/features/inventory/RackFloorPlan.vue`: thành phần vẽ mặt bằng 2D bằng Vue/CSS, chỉ phát sự kiện chọn vị trí, không tự ghi dữ liệu.
+- `frontend/tests/e2e/rack-map.spec.ts`: kiểm tra màu, chi tiết, tìm xuyên tầng, tọa độ chưa khai báo, lỗi API, responsive và cập nhật qua nghiệp vụ nhập kho thật trong database kiểm thử riêng.
+- `frontend/tests/e2e/modules-workflow.spec.ts`: cập nhật kiểm thử chế độ mặt đứng sau khi đổi chế độ mặc định sang mặt bằng 2D.
+
+### Kết quả kiểm tra
+
+- Type-check/build frontend thành công; **49 unit tests đạt**.
+- Backend bản đồ kệ: **15 đạt, 1 bỏ qua** theo điều kiện môi trường của test hiện có.
+- **6 E2E trình duyệt đạt**, gồm khởi tạo đúng 800 vị trí và nhập kho qua API thật để bản đồ đổi trạng thái mà không tải lại trang. Các lệnh nghiệp vụ thử chỉ chạy trên database cô lập, không tác động database đang sử dụng.
+- Đã xem ảnh ở 1440px và 390px; kiểm tra không tràn trang ở 1440/1024/390/360px. Ảnh minh họa trạng thái dùng fixture giao diện riêng: [desktop](docs/screenshots/rack-map/floor-1440.png), [tablet](docs/screenshots/rack-map/floor-1024.png), [mobile](docs/screenshots/rack-map/floor-390.png).
+
+## 37. Rút gọn nội dung giao diện (08/12/2026)
+
+- Bỏ mô tả lặp lại dưới tiêu đề, lời chào và các đoạn giải thích thao tác đã rõ từ nút bấm trên trang đăng nhập, tài khoản/đối tác, danh mục, thiết lập kho, bàn giao, đại lý và shipper.
+- Rút ngắn hướng dẫn phân bổ shipper, gán phạm vi, cấp SKU, nhập kho tự xếp vị trí và chọn số lượng xuất. Bản đồ kho giữ chú giải màu và ghi chú ngắn về sơ đồ quy ước, bỏ giải thích kỹ thuật lặp lại.
+- Giữ nhãn trường, dữ liệu chủ hàng/kho, trạng thái, lỗi tải, thông báo thành công, điều kiện thao tác, cảnh báo mất phiếu nháp, mật khẩu, giữ/trừ tồn và xác nhận giao nhận.
+- Chỉ sửa nội dung hiển thị trong 16 thành phần Vue; không đổi API, phân quyền, tài khoản hoặc dữ liệu PostgreSQL.
+- Type-check/build và 49 unit tests đạt; 12 E2E đạt, gồm đăng nhập/giao diện bốn vai trò, responsive, bản đồ kho, xử lý lỗi và cập nhật tồn kho trực tiếp. Đã xem lại ảnh desktop sau khi rút gọn.
+
+## 38. Thông báo nghiệp vụ hoạt động cho bốn vai trò (08/12/2026)
+
+### Nguyên nhân và cách sửa
+
+Chuông cũ chỉ lưu phản hồi thao tác trong RAM của phiên; thông tin realtime chủ yếu là thông báo chung. Riêng admin còn cộng số phiếu chờ xác nhận vào badge, nên không phản ánh số thông báo chưa đọc. Mở chuông tự đánh dấu đọc, tải lại trang mất lịch sử và không mở được đúng phiếu từ các cổng khác.
+
+- Hộp thông báo mới chiếu từ các sự kiện nghiệp vụ đã commit trong `audit_logs`: tạo/duyệt/kiểm nhận/nhập kho, xử lý xuất, phân công/phản hồi shipper và các mốc giao nhận. Lịch sử đã lưu trước đây cũng hiện nếu còn thuộc phạm vi truy cập. Không tạo thông báo hoặc sự kiện giả.
+- Admin chỉ thấy sự kiện thuộc kho; nhà cung cấp thấy phiếu nhập đúng đối tác; đại lý thấy phiếu xuất của mình; shipper thấy nhiệm vụ còn được phân công. Tái dùng phạm vi của API nghiệp vụ, kiểm tra lại cả khi đánh dấu đọc. Không trả payload audit, mật khẩu hay dữ liệu tổ chức khác.
+- Hộp nghiệp vụ không lặp các thao tác do chính tài khoản thực hiện; phản hồi thao tác đó vẫn nằm ở phần **Thao tác trong phiên**. Popup báo thay đổi realtime không cộng thêm một lượt chưa đọc cho cùng sự kiện.
+- `GET /api/v1/notifications?offset=0&limit=20` trả danh sách phân trang, tổng số và số chưa đọc; thứ tự thời gian giảm dần, ID sự kiện ổn định. Đọc danh sách không thay đổi dữ liệu.
+- `POST /api/v1/notifications/read` nhận `ids` hoặc `all: true`, yêu cầu phiên và CSRF. Ghi idempotent bằng khóa ghép, hỗ trợ nhiều tab; không sửa chứng từ hoặc tồn kho. Đọc tất cả bao gồm các trang chưa mở.
+- Thêm `notification_reads(user_id, event_id, read_at)` và migration **20261208_10**; hai FK tới `users` và `audit_logs`. Trạng thái đã đọc lưu riêng cho mỗi tài khoản, không mất khi tải lại trang/đăng nhập lại.
+- Mở chuông không tự đánh dấu đọc. Bấm nội dung để đọc và mở đúng phiếu/nhiệm vụ; nút đánh dấu đọc riêng, đóng bằng Escape/ngoài hộp, có focus bàn phím. Deep link của shipper không kéo người dùng khỏi tab Quét mã khi nhận cập nhật tiếp theo.
+- Tự tải lại theo sự kiện realtime; kiểm tra bổ sung mỗi 15 giây khi trang đang hiển thị để đồng bộ trạng thái đọc giữa các phiên và bù khoảng mất kết nối. Lỗi tải/ghi có thông báo và cho thử lại; không báo thành công giả hoặc thay dữ liệu lỗi bằng danh sách trống.
+
+### Xác minh và triển khai
+
+- Đã áp dụng migration trên PostgreSQL đang sử dụng; API đang chạy có cả hai endpoint, Alembic check không phát hiện lệch schema. Chỉ bổ sung bảng trạng thái đọc, không đổi mật khẩu, dữ liệu tồn hoặc trạng thái phiếu thực tế.
+- Backend toàn bộ: **135 đạt, 5 bỏ qua** theo điều kiện môi trường; riêng thông báo **10 đạt trên PostgreSQL**. Bao phủ xác thực/CSRF, phạm vi đối tác/kho/nhiệm vụ, thu hồi quyền, không lộ audit, phân trang, đọc lặp, đọc tất cả và không đổi trạng thái phiếu.
+- Frontend type-check/build, **50 unit tests**, **6 E2E** đạt: luồng thông báo thật giữa bốn tài khoản trong database kiểm thử riêng, mở đúng phiếu, lưu trạng thái đọc, không đếm trùng, giữ tab quét, lỗi API và mobile 390/360px.
+- Đã xem ảnh [nhà cung cấp nhận kết quả duyệt](docs/screenshots/notifications/supplier-inbound-approved.png), [shipper nhận phân công](docs/screenshots/notifications/shipper-assigned.png) và [lỗi tải trên mobile](docs/screenshots/notifications/inbox-390.png). Các ảnh chỉ chứa dữ liệu kiểm thử.
+- Metadata, từ điển dữ liệu, ERD tổng thể/hạ tầng và OpenAPI đã cập nhật: **31 bảng, 165 cột, 46 FK**. Phần đọc workbook theo skill Spreadsheets dùng để đối chiếu UC M10.01/UI15; không sửa workbook, không mở rộng sang email/push P1.
+- Phạm vi lần này là thông báo **trong website** của bốn vai trò; không tự bật email, push hệ điều hành hoặc phát hành APK Android mới. Giới hạn lint có sẵn của repo không thay đổi.
+
+## 39. Quét QR bằng camera cho shipper (08/12/2026)
+
+### Sử dụng
+
+1. Kho mở **Phiếu bàn giao → Chi tiết → Tem QR kiện hàng → In tem QR**. Mỗi tem chứa đúng mã kiện từ API, kèm mã phiếu và tên kho để đối chiếu. QR không chứa mật khẩu, quyền truy cập hoặc lệnh xác nhận.
+2. Shipper chọn nhiệm vụ, **Nhận nhiệm vụ → Tôi đã đến kho → Quét mã → Mở camera quét QR**. Cho phép camera, ưu tiên camera sau; đưa tem vào khung. Sau mỗi mã, camera dừng để chờ đối chiếu. Bấm mở camera để quét kiện tiếp theo.
+3. Có thể nhập mã kiện thủ công khi camera không hoạt động. Khi đủ kiện, shipper vẫn phải bấm **Xác nhận nhận hàng**; quét QR không tự xác nhận, không tự ghi xuất hoặc hoàn tất đơn.
+
+### Cách triển khai và kiểm soát
+
+- `features/shipper/QrCamera.vue` quản lý camera/video và giải mã QR ngay trên thiết bị. Không tải hình lên máy chủ, không lưu hình hoặc kết quả nghiệp vụ vào localStorage; không tự mở camera khi vào trang.
+- Camera dừng khi chuyển tab/nhiệm vụ/phiên bản, rời trang, ẩn trang, mất mạng, đủ kiện hoặc đang xử lý. Hủy trong lúc chờ quyền camera vẫn dừng được luồng nếu quyền được cấp muộn; track được giải phóng khi component bị hủy.
+- `scan-rules.ts` kiểm tra nhiệm vụ đã nhận, đã đến kho, đang sẵn sàng; mã không rỗng, tối đa 80 ký tự, không chứa ký tự điều khiển, đúng danh sách và chưa quét. QR chứa URL chỉ được coi là chuỗi mã, không tự mở liên kết.
+- Camera và nhập tay dùng chung `POST /api/v1/pickup-tasks/{id}/scan` với phiên bản nhiệm vụ, session/CSRF và Idempotency-Key hiện có. Chỉ cập nhật bộ đếm sau phản hồi API; backend tiếp tục kiểm tra người được phân công, phiên bản, mã sai/trùng. Chặn phản hồi đọc cũ ghi đè kết quả lệnh mới.
+- Mất phản hồi hoặc phiên xung đột hiển thị chưa xác minh, chặn quét/xác nhận tiếp cho tới khi đọc được dữ liệu máy chủ. Retry cùng nội dung giữ cùng idempotency key. Không báo nhận hàng thành công chỉ vì đọc được QR.
+- `features/handover/PackageQrLabels.vue` tạo tem tại máy người dùng, xem trước và in riêng phần tem; giữ khoảng trắng quanh QR, hỗ trợ nhiều kiện. Không gọi dịch vụ QR bên ngoài. `jsqr@1.4.0` giải mã và `qrcode@1.5.4` tạo tem, tải mã thư viện khi cần; không nâng các thư viện cũ.
+- Không đổi API/schema PostgreSQL, không seed hoặc sửa dữ liệu kho đang sử dụng. Bộ quét camera Google Play services trong Android hiện có được giữ nguyên; lần này không phát hành APK mới.
+
+### Kiểm tra và giới hạn
+
+- Type-check/build thành công; **56 unit tests đạt**, gồm kiểm tra điều kiện quét và giải mã lại QR sinh ra thành đúng mã gốc.
+- **3 E2E QR** và **1 E2E bàn giao/realtime hồi quy** đạt: luồng video giả lập chứa QR thật + API thật trong database kiểm thử cô lập, mã trùng/sai, nhập tay, lỗi quyền camera, mất mạng/retry, hủy quyền đang chờ, tắt camera và không đổi tồn khi quét. Kiểm tra in bằng print media, không gửi lệnh tới máy in thật.
+- **18 kiểm thử backend** về phân quyền, bàn giao, workflow và API Android đạt; không thay cơ chế kiểm tra nghiệp vụ phía server.
+- Đã xem ảnh [camera shipper](docs/screenshots/qr-scan/shipper-camera.png), [đủ kiện](docs/screenshots/qr-scan/shipper-scanned-390.png), [tem QR của kho](docs/screenshots/qr-scan/warehouse-qr-labels.png); kiểm tra không tràn ở 390/360px. Các ảnh là dữ liệu kiểm thử; chưa kiểm tra trực tiếp camera trên điện thoại vật lý hoặc in tem giấy.
+- Web camera yêu cầu HTTPS hoặc ngữ cảnh localhost an toàn và quyền camera. Truy cập bằng IP LAN qua HTTP không đáp ứng điều kiện này; dùng HTTPS hoặc nhập tay, không tắt cơ chế bảo vệ của trình duyệt. Xem [tài liệu getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia), [jsQR](https://github.com/cozmo/jsQR), [bộ tạo QR](https://github.com/soldair/node-qrcode).
+- Skill Spreadsheets được dùng để đọc/đối chiếu UC M08.03 và tiêu chí nghiệm thu, bảo đảm nhập tay và camera áp dụng cùng quy tắc; không sửa workbook. Giới hạn lint có sẵn của repo không thay đổi.
+
+
+## 67. Gói chia sẻ kiểm thử Vercel (25/12/2026)
+
+- Hiểu yêu cầu “vecel” là Vercel. Đã tạo cấu hình [vercel.json](distriflow/vercel.json), gói ZIP nguồn và [hướng dẫn triển khai](distriflow/README-VERCEL.md); **chưa đăng nhập/publish lên Vercel, chưa tạo PostgreSQL cloud hoặc link test công khai**.
+- Gói frontend Vue/Vite + backend FastAPI dùng Vercel Services trong một project/domain. Route `/api` được chọn trước SPA fallback, giữ cookie HttpOnly/SameSite, CSRF, avatar cùng origin, RBAC, version và idempotency. Giữ WebSocket/SSE/reconnect hiện có; giới hạn thời lượng Function cần kiểm tra trên deployment thực tế. Đối chiếu [Services](https://vercel.com/docs/services), [cấu hình](https://vercel.com/docs/services/config-reference), [FastAPI](https://vercel.com/docs/frameworks/backend/fastapi) và [WebSocket](https://vercel.com/docs/functions/websockets) ngày 25/12/2026; JSON đã qua schema chính thức của Vercel.
+- Entrypoint `backend/vercel_app.py` chỉ kiểm tra/cấu hình môi trường cloud rồi xuất app hiện có. PostgreSQL URL dạng provider được chuyển sang psycopg; từ chối SQLite/localhost/Docker và cookie không secure trên Vercel. Origin WebSocket chỉ gồm domain HTTPS chính xác do người quản trị/platform cung cấp, không wildcard. Không thay `.env` thật, không migration/seed tự động trong request/build.
+- `app/setup/cloud_bootstrap.py` là lệnh tùy chọn, yêu cầu cờ xác nhận và mật khẩu nhập kín; chỉ tạo một admin + một kho/owner trong DB mới trống, từ chối mọi dữ liệu có sẵn. Không có mật khẩu mặc định, không tự copy/reset tài khoản hoặc dữ liệu local. Migration vẫn chạy rõ ràng qua CLI trên PostgreSQL test do người dùng cấu hình.
+- Đóng gói bằng `distriflow/tools/package-vercel.ps1` theo allowlist, có manifest SHA-256 và verifier riêng. Loại `.env` thật, `accounts.local.json`, database/dump/backup, logs, session/token, Git, `.tools`, node_modules, APK/Android. ZIP chỉ giữ `.env.example`/`.env.vercel.example` giá trị mẫu và nguồn cần build. Không xuất dữ liệu hay ảnh đại diện từ database đang dùng.
+- Kiểm tra: build/type-check + **82 unit frontend** đạt; **18 test backend môi trường/bootstrap** đạt; JSON Vercel hợp lệ; kiểm manifest/đường dẫn ZIP đạt. Bản giải nén build frontend thành công với dependency đã cài; entrypoint backend trả health và nạp API được mà không query database. Bài diễn tập migration PostgreSQL mới chưa hoàn tất vì PostgreSQL test không kết nối được trong phiên này; đã dừng tiến trình test chờ, không tuyên bố cloud/migration test thành công. Có test riêng giới hạn connect timeout cho lần chạy khi DB test sẵn sàng. Chưa clean-install/build trên Vercel hoặc kiểm HTTPS/SSL/WebSocket thật trên cloud.
+- Người nhận cần giải nén, tạo PostgreSQL test riêng, migrate/khởi tạo admin và đặt biến server trên Vercel theo README; bạn bè chỉ cần link deployment + tài khoản test riêng sau khi triển khai. Đừng gửi mật khẩu admin thật hoặc connection string. Không thay ERD/schema nghiệp vụ trong yêu cầu đóng gói này.
+
+```mermaid
+flowchart LR
+    Z[ZIP nguồn đã loại file riêng tư] --> V[Vercel Services]
+    V --> F[Vue frontend / SPA]
+    V -->|api + health| B[FastAPI]
+    F -->|Cùng origin: REST / WebSocket| B
+    B --> P[(PostgreSQL online riêng cho test)]
+    S[Setup CLI chạy rõ ràng] -->|Migration + admin đầu tiên| P
+```
+
+## 66. Đổi ảnh đại diện tài khoản admin (13/12/2026)
+
+- Cách dùng: bấm avatar góc trên bên phải → **Thông tin tài khoản** → **Chọn ảnh** → xem trước → **Lưu ảnh đại diện**. Có nút icon xóa ảnh để quay về chữ viết tắt. Ảnh đã lưu được lấy lại khi reload hoặc đăng nhập lại, không dùng localStorage. Popup hiển thị họ tên, tên đăng nhập và vai trò; không thay mật khẩu hoặc quyền.
+- Chấp nhận PNG/JPG/WebP tối đa 3 MiB; cắt vuông ở giữa thành 256×256. Trình duyệt gửi đúng pixel RGBA; server kiểm tra base64/độ dài, tự tạo PNG cố định, không lưu file gốc, EXIF, SVG, URL ngoài hoặc tên file người dùng. Không thêm dependency xử lý ảnh phía backend.
+- API `GET/POST /api/v1/auth/avatar` chỉ truy cập ảnh của chính người trong session. POST giữ CSRF/Idempotency-Key; phiên scanner bị chặn. GET riêng tư `no-store`/`nosniff`; digest trong URL chỉ để đổi nguồn ảnh, không phải quyền truy cập. Audit và receipt không chứa pixel/ảnh.
+- Popup khóa thay ảnh khi đang gửi hoặc kết quả chưa rõ; retry giữ cùng body/key. Lỗi không thay avatar hiện tại, đóng khi còn thay đổi phải xác nhận. Mở popup đọc lại profile để kiểm tra trạng thái server. UI hiện gắn ở menu admin như ảnh người dùng gửi; component dùng lại được, không tự thay bố cục portal khác.
+- Tách `features/accounts/avatar.ts`, `AccountProfileDialog.vue`, `backend/app/modules/auth/avatar.py`; bổ sung public profile `displayName/avatarUrl`, router, model registry và migration `20261213_16`. Đã sao lưu riêng trước migration tại `backend/backups/before-avatar-20261213.dump` (Git-ignored), không sửa credential hoặc dữ liệu nghiệp vụ đang có.
+- Đã cập nhật OpenAPI, metadata PostgreSQL, nguồn Mermaid/DOT, SVG ERD đầy đủ và nhóm tài khoản. PostgreSQL hiện có 34 bảng / 192 cột / 59 FK; `alembic check` không phát hiện lệch schema.
+- Kiểm tra: build/type-check và **82 unit tests** đạt; **12 test backend SQLite**, **20 test PostgreSQL cô lập** (avatar + auth/access) đạt; **2 E2E Edge** qua API thật/database riêng đạt: chọn/xem trước/lưu/reload/xóa, tệp không hợp lệ, mất phản hồi sau commit và retry đúng key/pixel. Responsive 1440/1024/390/360px, đã xem ảnh popup. Không upload ảnh mẫu vào database đang dùng, không build lại APK. Lint vẫn có giới hạn cấu hình ESLint 9 đã ghi ở mục trước.
+- Ảnh: [Popup desktop](docs/screenshots/account-avatar/profile-1440.png), [Popup mobile](docs/screenshots/account-avatar/profile-390.png). Hợp đồng: [account-avatar.md](distriflow/contracts/account-avatar.md).
+
+### ERD và bảng mới
+
+```mermaid
+erDiagram
+    users ||--o| user_avatars : user_id
+    user_avatars {
+        varchar user_id PK,FK
+        bytea png
+        varchar digest
+        timestamp updated_at
+    }
+```
+
+| Cột | Quy tắc / ý nghĩa |
+| --- | --- |
+| `user_id` | PK/FK → `users.id`, một ảnh/tài khoản; ON DELETE CASCADE khi xóa vật lý |
+| `png` | BYTEA NOT NULL, PNG 256×256 do server tạo từ pixel đã kiểm tra |
+| `digest` | VARCHAR(64) NOT NULL, SHA-256 ảnh; đổi URL khi nội dung thay đổi |
+| `updated_at` | TIMESTAMP NOT NULL, thời điểm cập nhật theo UTC |
+
+## 65. Nhập / xuất kho xử lý trong popup (13/12/2026)
+
+### Sửa thanh tìm kiếm / bộ lọc sau phản hồi
+
+- Nguyên nhân: input kế thừa `width:100%` và margin từ CSS chung, kết hợp flex-wrap đẩy select xuống dòng làm header quá cao. Chuyển thanh công cụ sang grid, đặt hai control cùng cao 44px và reset margin; desktop tiêu đề/tìm kiếm/trạng thái cùng hàng, tablet giữ hai bộ lọc ngang nhau, mobile xếp dọc.
+- Hai E2E bố cục bổ sung cho nhập/xuất đạt ở 1920/1440/1024/390/360px, kiểm tra tọa độ cùng hàng, chiều cao và không tràn ngang. Ảnh: [Thanh công cụ đã sửa](docs/screenshots/stock-document-dialogs/inbound-toolbar-1440.png). Không đổi logic lọc/phân trang, API hoặc database.
+
+- Trang chính chỉ giữ danh sách toàn chiều rộng, tìm mã phiếu/đối tác/SKU, lọc trạng thái và phân trang. Không tự mở phiếu đầu tiên; bấm mã để mở popup, đóng quay về đúng trang danh sách và nút vừa chọn. Deep link `?request=` vẫn mở đúng phiếu, đóng xóa tham số này.
+- Dùng chung `StockDocumentDialog` trên `BaseDialog`: header và X luôn hiện, nội dung cuộn riêng, vùng xử lý ghim cuối popup. Bảng cuộn ngang trên điện thoại, chữ trong bảng chi tiết lớn hơn. Màu trạng thái không còn phụ thuộc popup nằm trong AppShell.
+- Nhập: duyệt/từ chối, theo dõi quét chỉ đọc, kiểm nhận và tự xếp vị trí giữ nguyên quyền và điều kiện. Xuất: duyệt giữ, quét/soạn, đóng kiện, liên kết bàn giao và đại lý xác nhận nhận giữ nguyên quy trình. Không thêm quét nhập trên web admin, không tăng/giảm tồn khi quét.
+- Chặn X/Escape khi đang ghi/quét; hỏi trước khi bỏ ghi chú/kiểm nhận hoặc số kiện chưa lưu. Hộp xác nhận hủy/nhận hàng lồng popup có thể hủy rồi thao tác lại, không khóa giao diện. Realtime tiếp tục cập nhật tiến trình khi không có thay đổi chưa lưu.
+- Lệnh thành công cập nhật từ DTO server trả về, không tải lại toàn danh sách và không đóng/mở popup ở mỗi bước. Lỗi tải hiện cảnh báo/Thử lại, giữ dữ liệu cũ nếu có và khóa lệnh xử lý khi chưa tải thành công; lỗi không giả thành danh sách trống.
+- Phạm vi: `InboundPage.vue`, `OutboundPage.vue`, `DocumentList.vue`, `StockDocumentDialog.vue`, bổ sung truyền class vào dialog và màu trạng thái dùng chung. Không thay API/schema, mật khẩu, dữ liệu PostgreSQL hoặc phát hành APK. Proposal: `docs/proposals/stock-document-dialogs.md`.
+- Kiểm tra: build/type-check, 75 unit tests và 10 E2E liên quan đạt. E2E dùng database cô lập, không seed/reset dữ liệu đang dùng: popup 1440/1024/390/360px, giữ phân trang/bộ lọc/focus, ghi chú chưa lưu, chặn đóng lúc ghi, xác nhận hủy/nhận hàng, deep link, lỗi tải; hồi quy quét nhập mobile → kiểm nhận/xếp vị trí → quét xuất/bàn giao và WebSocket. Lint vẫn bị chặn bởi cấu hình ESLint 9 thiếu `eslint.config.*` có sẵn trong repo.
+- Ảnh kiểm thử: [Nhập kho mobile](docs/screenshots/stock-document-dialogs/inbound-390.png), [Xuất kho desktop](docs/screenshots/stock-document-dialogs/outbound-1440.png).
+
+```mermaid
+flowchart LR
+    L[Danh sách + tìm kiếm + lọc + phân trang] -->|Bấm mã phiếu| P[Popup chi tiết]
+    P --> D[Hàng hóa / tiến trình quét / giao nhận]
+    P --> A[Vùng xử lý luôn hiện]
+    A --> C[Lệnh API hiện có + version + idempotency]
+    C -->|DTO đã xác nhận| P
+    W[WebSocket] -->|Không ghi / không có dữ liệu chưa lưu| P
+    P -->|X / Escape, kiểm tra thay đổi chưa lưu| L
+```
+
+## 64. Điều phối phân bổ bằng popup, không cuộn tìm form (13/12/2026)
+
+- Bỏ cột form phân bổ dài bên phải. Trang dùng bảng toàn chiều ngang với hai mục **Có thể phân bổ / Đã phân công**, tìm mã phiếu/shipper/đại lý và phân trang. Nút icon tại từng dòng mở popup cho một phiếu; chọn nhiều phiếu sẽ hiện thanh thao tác **sticky**, không cần cuộn xuống cuối trang để tìm nút gán.
+- Popup **Phân bổ shipper** có số phiếu, số kiện, chọn shipper, danh sách phiếu cuộn riêng và nút xác nhận. Reuse `BaseDialog` (native dialog, focus trap, X/Escape); chặn đóng khi đang lưu, trả focus về nút mở hoặc tab hiện tại khi đóng. Không thêm nút Đóng dư thừa.
+- Giữ lựa chọn xuyên trang, chọn tất cả chỉ áp dụng trang đang xem. Phiếu không còn ready hoặc shipper đã nhận/đến kho không thể phân bổ lại. Backend vẫn quyết định version, quyền, scope và shipper do chủ hàng chỉ định; không tự vượt qua lỗi 409.
+- Ghi từng phiếu riêng, không giả là một batch nguyên tử. Chỉ bỏ chọn phiếu đã gán thành công; lỗi một phần giữ lại trong popup và trong lựa chọn. Khi mất phản hồi/5xx, giữ shipper + body + version và Idempotency-Key để thử lại cùng lệnh; có **Đọc lại trạng thái** qua GET để xác minh trước khi xử lý tiếp, không tự nâng phiên rồi ghi đè. Lỗi xác định cần đóng và kiểm tra lại thay vì retry vô hạn phiên cũ.
+- Dữ liệu trang tải cùng tasks/shippers; realtime hoãn khi popup mở, giữ snapshot đang xác nhận. Làm mới thất bại vẫn hiển thị dữ liệu cũ có cảnh báo và khóa lệnh phân bổ cho tới khi tải thành công.
+- Tách `features/dispatch/api.ts`, `dispatch-rules.ts`, `DispatchAssignmentDialog.vue`, `DispatchPage.vue`. Không sửa backend/schema hay tồn kho. Proposal: `docs/proposals/dispatch-assignment-dialog.md`.
+- Build/type-check, 75 unit tests (thêm ba test điều kiện phân bổ) và sáu E2E liên quan đạt: popup desktop/mobile 1440/1024/390/360px, focus/Escape, chọn nhiều xuyên trang, lỗi một phần, retry cùng key/body/version, mất phản hồi + đọc lại, khóa thao tác khi đang ghi, chứng từ thật được chuẩn bị/quét từng mã qua API rồi phân bổ và reload vẫn giữ. Workflow thật chạy trên DB cô lập, kiểm tra tồn không đổi khi phân công; không seed/sửa dữ liệu đang dùng. Lint còn giới hạn ESLint 9 đã ghi trước đó.
+- Ảnh: [Danh sách mới](docs/screenshots/dispatch-dialog/dispatch-desktop.png), [Popup desktop](docs/screenshots/dispatch-dialog/popup-1440.png), [Popup điện thoại](docs/screenshots/dispatch-dialog/popup-360.png).
+
+```mermaid
+flowchart LR
+    A[Icon tại một phiếu] --> C[Popup shipper + danh sách xác nhận]
+    B[Chọn nhiều xuyên trang] --> S[Thanh thao tác luôn hiện]
+    S --> C
+    C --> D[REST assign từng phiếu với version và key]
+    D --> E[Thành công: cập nhật và bỏ chọn phiếu đó]
+    D --> F[Lỗi: giữ phiếu và thông báo riêng]
+    F --> G[Chưa rõ kết quả: GET xác minh hoặc retry cùng lệnh]
+```
+
+## 63. Sắp xếp lại dashboard theo công việc vận hành (13/12/2026)
+
+- Thay hero lớn và bố cục biểu đồ chiếm phần đầu bằng header gọn, bốn thẻ chỉ số, hàng đợi xử lý tại kho cạnh bảng trạng thái, biểu đồ bàn giao 30 ngày, rồi danh sách phiếu toàn chiều ngang. Desktop hai cột cho vùng ưu tiên, điện thoại chuyển một cột; bảng chỉ cuộn bên trong, không tràn toàn trang.
+- Bốn thẻ **Sẵn sàng bàn giao / Chờ đủ xác nhận / Chờ đại lý xác nhận / Đơn hoàn thành** liên kết đúng bộ lọc trạng thái. Hàng đợi ưu tiên xác nhận hai bên, chưa phân công, chờ shipper nhận và đang đối chiếu; không coi đơn đang giao là đã hoàn thành và không gọi tất cả kiện trong phiếu là hàng đang ở kho.
+- Bỏ donut và phần trăm gây khó đối chiếu; sáu trạng thái loại trừ nhau có số phiếu và thanh tỷ trọng. Phạm vi “30 ngày” chỉ áp dụng cho biểu đồ theo ngày bàn giao, không gán nhầm cho các chỉ số tổng hiện có. Không bịa phần trăm tăng trưởng, thời gian tạo phiếu hay số liệu nhập/xuất.
+- Dashboard dùng một API `/dashboard` cho tasks + flow + thời gian cập nhật, không tự tải thêm `/pickup-tasks` như phiên bản cũ. Thanh điều hướng dùng chung vẫn có lượt đọc riêng. Giữ WebSocket invalidation, refresh không xóa dữ liệu đang hiển thị; lỗi ban đầu không hiện 0 giả, lỗi tải lại có nhãn dữ liệu lần thành công gần nhất và nút thử lại.
+- Tách `features/dashboard/api.ts`, `dashboard-metrics.ts`, `DashboardWorkQueue.vue`, `DashboardStatusBreakdown.vue`; reuse `TaskTable`, `FlowChart`, API và phân quyền hiện có. Không sửa backend, schema, tồn kho hoặc quy ước kệ.
+- Build/type-check, 72 unit tests và bốn E2E dashboard đạt (thêm bốn unit tests phân loại/trạng thái/hàng đợi). E2E kiểm tra bố cục tại 1440/1024/390/360px, số liệu và bộ lọc, tải lại, lỗi/empty và đối chiếu API thật trong môi trường cô lập. Ảnh có dữ liệu đa trạng thái sử dụng fixture riêng trên browser để kiểm tra bố cục, không seed vào kho đang dùng.
+- Ảnh: [Desktop](docs/screenshots/dashboard-redesign/dashboard-1440.png), [Điện thoại](docs/screenshots/dashboard-redesign/dashboard-360.png). Lint còn giới hạn cấu hình ESLint 9 đã ghi trước đó.
+
+```mermaid
+flowchart TD
+    A[Header gọn: cập nhật và làm mới] --> B[4 chỉ số có link lọc]
+    B --> C[Hàng đợi công việc tại kho]
+    B --> D[6 trạng thái bàn giao]
+    C --> E[Biểu đồ số kiện bàn giao 30 ngày]
+    D --> E
+    E --> F[Danh sách phiếu và liên kết chi tiết]
+```
+
+## 62. WebSocket đồng bộ các trang và giảm tải kiểm tra realtime (13/12/2026)
+
+### Kết quả và phạm vi
+
+- Web ưu tiên **WebSocket** `/api/v1/realtime/ws`, tự nối lại, heartbeat và **SSE dự phòng**. Admin, nhà cung cấp, đại lý và shipper nhận tín hiệu khi dữ liệu liên quan thay đổi, cập nhật qua API mà không reload trang; giữ nội dung form bẩn và bộ lọc. Không thay APK hoặc thêm quyền cho phiên mobile chỉ quét nhập.
+- Thay snapshot realtime dựng lại toàn bộ DTO bằng `backend/app/modules/platform/revisions.py`: truy vấn theo lô, giới hạn bản ghi cùng scope nghiệp vụ, chữ ký ổn định, không đọc cột mật khẩu vào fingerprint. REST `/revision` và SSE dùng chung snapshot nhẹ. Mỗi chu kỳ kiểm tra lại cookie/session, purpose và tài khoản.
+- Đo đọc trực tiếp PostgreSQL, chỉ read-only, cùng dữ liệu local: một lần snapshot cũ **11,489 giây / 8.394 SQL**, bản mới **0,582 giây / 39 SQL**. Đây là số đo một lần của **kiểm tra đồng bộ**, không phải cam kết toàn trang nhanh gấp tương ứng. Các API số dư/danh sách phiếu vẫn còn N+1 và phân trang phía browser, chưa được tối ưu trong task này.
+- Chu kỳ mặc định hai giây sau mỗi lần đọc; đây vẫn là polling DB nhẹ rồi push WebSocket, không phải transactional outbox/NOTIFY tức thời. Không thêm bảng, migration, broker hoặc seed; ERD không thay đổi. Nếu nhiều người dùng/worker, bước tiếp theo là revision/outbox và pub-sub để giảm snapshot riêng cho từng connection.
+
+### Cấu trúc, bảo mật và vận hành
+
+- `platform/realtime.py`: kênh read-only; cookie web + Origin allowlist chính xác, từ chối Origin thiếu/null/lạ và phiên scanner. Frame chỉ có loại sự kiện và topic, không phát chứng từ hay ID bản ghi. Frame client gửi lên bị từ chối; thao tác nghiệp vụ vẫn qua REST/CSRF/version/idempotency. Khi thu hồi/hết phiên, đóng ở lần kiểm tra kế tiếp.
+- `frontend/src/shared/realtime/client.ts`: WS/WSS theo URL, SSE sau hai lần lỗi, timeout thiếu frame 15 giây, reconnect backoff 1–30 giây, pause khi ẩn/offline và resync sau reconnect. Reuse `useLiveRefresh` hoãn tải khi đang nhập/thực hiện lệnh.
+- `frontend/vite.config.ts`: bật WebSocket upgrade trong proxy `/api`. `backend/.env.example` có `REALTIME_ALLOWED_ORIGINS`; không sửa `.env` thật hay tài khoản. Khi deploy HTTPS cần thêm đúng origin, chuyển tiếp Upgrade/cookie/Origin và cấu hình CORS HTTP tương ứng. Các tiến trình không có hot reload cần khởi động lại; Compose không tự cập nhật image backend cũ.
+- Hợp đồng frame, giới hạn và sơ đồ trình tự: [contracts/realtime.md](distriflow/contracts/realtime.md). Proposal: `docs/proposals/websocket-realtime.md`.
+
+```mermaid
+flowchart LR
+    A[Admin / Supplier / Retailer / Shipper] -->|REST command hợp lệ| B[Transaction PostgreSQL]
+    B --> C[Commit + audit]
+    C --> D[Snapshot theo scope, truy vấn theo lô]
+    D --> E[WebSocket: chỉ topic thay đổi]
+    E --> F[Trang liên quan: hoãn khi form bẩn]
+    F -->|GET đúng quyền| G[API dữ liệu hiện có]
+    D -. WS bị chặn .-> H[SSE dự phòng]
+    H --> F
+```
+
+### Kiểm thử
+
+- 30 kiểm thử PostgreSQL realtime/WebSocket/khóa vị trí đạt, gồm không thấy transaction chưa commit, rollback không đổi revision, giới hạn truy vấn, scope, Origin, scanner, frame chỉ đọc và thu hồi phiên.
+- 68 unit tests frontend đạt; sáu E2E qua WS thật/SSE dự phòng đạt: gửi/duyệt nhập và giữ form, danh mục sang đại lý, nối lại offline, luồng quét/giữ/xuất/bàn giao/giao nhận/đại lý hoàn tất không trừ tồn lại, thu hồi shipper. Các bước quét trong test vẫn quét từng mã qua API thật trên database cô lập.
+- Build/type-check đã đạt; lint có giới hạn ESLint 9 thiếu `eslint.config.*` như ghi trước đó. Không tuyên bố toàn bộ test suite đã chạy.
+
+## 61. Tồn kho không lặp lịch sử nhập/xuất (13/12/2026)
+
+- Bỏ tab **Lịch sử nhập / xuất**, bảng **Giao dịch đã ghi nhận** và phân trang lịch sử khỏi `frontend/src/features/inventory/InventoryPage.vue`. Trang giữ **Bản đồ 10.000 vị trí** và **Số dư tồn kho**, tìm kiếm, phân trang số dư, khóa/mở hàng và realtime.
+- Bỏ state, type và hàm frontend `getMovements` không còn dùng; tải trang/làm mới chỉ lấy số dư, không gọi `/inventory/movements` từ trang này nữa. Không thay API backend, không xóa lịch sử ghi sổ/audit, không sửa các trang Nhập kho/Xuất kho và không thay quy ước vị trí.
+- Hồi quy bổ sung trong `tests/e2e/rack-map.spec.ts`: đúng hai tab, số dư tải được và làm mới được, không phát sinh request movements từ trang, lịch sử API trước/sau giữ nguyên. Proposal: `docs/proposals/inventory-without-movement-tab.md`.
+- Kết quả: build/type-check đạt, 65 unit tests đạt và hai E2E liên quan đạt (bỏ lịch sử + hồi quy bản đồ/trạng thái/responsive). Ảnh: [Tồn kho không có tab lịch sử](docs/screenshots/rack-map/inventory-without-history.png). Không chạy lại lint vì giới hạn thiếu cấu hình ESLint 9 đã ghi ở mục 58.
+
+## 60. 100 kệ, sáu kệ mỗi hàng và đầy đủ số vị trí (12/12/2026)
+
+- Bản **Xem thử 100 kệ** được sửa thành 17 hàng: 16 hàng sáu kệ và hàng cuối bốn kệ, có lối đi giữa từng kệ và từng hàng. Không dùng thẻ thu gọn chỉ có tên kệ nữa.
+- Mỗi kệ hiện đủ 100 số vị trí của tầng đang chọn thành lưới 10 × 10 trong thẻ kệ, không phải mười tầng mới. Số hiển thị là **1–100**, tên kệ **K1–K100**, tầng **1–5**, bỏ số 0 đệm ở nhãn. Mã nghiệp vụ như `K01-T01-C001` trong API, QR, tìm kiếm và popup vẫn giữ nguyên để không đứt liên kết dữ liệu.
+- Chỉ vị trí có bản ghi API mới là nút khóa/mở. Kệ chưa khai báo có nhãn rõ và 100 số ô màu xám không bấm được; không gán trạng thái giả hay tạo thêm dữ liệu. Hiện có 2.000 nút vị trí thật và 8.000 nhãn mô phỏng tại mỗi tầng; chỉ render một tầng, không render cả năm tầng đồng thời.
+- Giữ nút thu/phóng, cuộn nội bộ và chế độ **Kệ đã khai báo**. Màn hình rộng tự điều chỉnh nhẹ bề ngang thẻ để vừa sáu kệ; màn hình nhỏ cuộn sơ đồ thay vì ép nhỏ chữ. Component thử nghiệm `RackLayoutPreview.vue` ở mục 59 được bỏ, dùng lại sơ đồ có các ô vị trí trong `LocationManagementMap.vue`.
+- Kiểm tra build/type-check, 65 unit tests và hai E2E cô lập: đủ 100 kệ, 17 hàng, 99 lối đi, 100 số không đệm trên K1/K100, không thay cấu hình API, không tràn trang ở 360px, khóa/mở và xử lý lỗi vẫn hoạt động. Không đổi schema/tồn kho. Giới hạn lint ESLint 9 vẫn như mục 58.
+- Ảnh mới: [Sáu kệ mỗi hàng với số ô](docs/screenshots/location-management/preview-100-racks.png).
+
+## 59. Xem thử toàn cảnh 100 kệ đơn (12/12/2026)
+
+- Mặc định trong **Danh mục & vị trí → Vị trí kho** mở **Xem thử 100 kệ**: lưới 10 × 10, mã K01–K100, khoảng cách giữa kệ và các hàng để thể hiện lối đi. Điện thoại cuộn ngang riêng vùng toàn cảnh, không kéo tràn trang.
+- Đây là bản xem thử bố cục, không phải khai báo kho 100 kệ. Kệ có vị trí từ API mới bấm được; K21–K100 hiện **Chưa khai báo**, không tạo vị trí giả, không gán trạng thái Đang dùng/Khóa cho dữ liệu chưa có và không gửi lệnh ghi từ toàn cảnh.
+- Bấm K01–K20 để xem các ô của kệ đó bên dưới theo tầng/đoạn đang chọn. Khóa/mở vẫn qua popup và API thật. Nút **Kệ đã khai báo** quay lại sơ đồ quản lý tất cả kệ thực tế, giữ các tùy chọn xếp ngang và thu phóng trước đó.
+- Component mới `frontend/src/features/catalog/RackLayoutPreview.vue` chỉ nhận các số kệ thực tế, phát sự kiện chọn; `LocationManagementMap.vue` giữ API và thao tác nghiệp vụ. Không đổi schema, tồn kho hoặc quy tắc tự xếp hàng.
+- Build/type-check và 65 unit tests đạt. Hai E2E cô lập đạt: đủ 100 thẻ, 80 thẻ chưa khai báo không bấm được, chọn K20 đúng vị trí, đọc lại API xác nhận cấu hình không đổi, không tràn ở 360px; hồi quy bố cục/thu phóng/khóa mở và lỗi lưu. Lint còn giới hạn cấu hình ESLint 9 đã ghi ở mục 58.
+- Ảnh: [Toàn cảnh 100 kệ](docs/screenshots/location-management/preview-100-racks.png), [Điện thoại](docs/screenshots/location-management/preview-100-racks-mobile.png).
+
+## 58. Thử bố cục nhiều kệ và thu phóng sơ đồ (12/12/2026)
+
+- Trong **Danh mục & vị trí → Vị trí kho**, bố cục mặc định tự tính số kệ mỗi hàng theo chiều rộng vùng sơ đồ, không cố định ba kệ ngang. Màn hình 1920px kiểm thử hiển thị năm kệ mỗi hàng; điện thoại tự giảm số kệ để không tràn trang.
+- Có thể chọn thủ công 2, 3, 4, 5, 6 hoặc 8 kệ mỗi hàng; khi rộng hơn màn hình chỉ cuộn trong sơ đồ. Các kệ đơn vẫn có lối đi ngang/dọc ngăn cách.
+- Nút **Phóng to kệ / Thu nhỏ kệ** thay đổi chiều rộng thẻ kệ trong khoảng 240–400px. **Vừa màn hình** khôi phục bố cục tự động. Đây là điều chỉnh hiển thị, không phải thay đổi bản vẽ hay tọa độ lưu kho.
+- Giữ nguyên 20 kệ và 10.000 vị trí hiện có; không tạo K21 trở đi, không đổi mã, di chuyển tồn hoặc thay đổi API/database. Chỉ hiển thị hai trạng thái Đang dùng / Khóa; chức năng khóa/mở và lý do vẫn lưu qua API hiện có.
+- Sửa `frontend/src/features/catalog/LocationManagementMap.vue` và kiểm thử `tests/e2e/location-navigation.spec.ts`. ResizeObserver theo dõi vùng sơ đồ và được ngắt khi component rời trang.
+- Kiểm tra: build/type-check đạt, 65 unit tests đạt; 2 E2E với API/database cô lập đạt, gồm bố cục 8 kệ ngang, tự co ở 1440/1024/390/360px, màn hình 1920px, thu phóng, khóa/mở được lưu và lỗi không báo thành công giả. Không sửa dữ liệu kho đang dùng. Lint vẫn bị chặn do dự án chưa có cấu hình ESLint 9 `eslint.config.*`.
+- Ảnh kiểm thử: [Sơ đồ màn hình lớn](docs/screenshots/location-management/layout-1920.png).
+
+## 57. Quản lý vị trí độc lập: Đang dùng / Khóa và bố cục nhiều kệ ngang (12/12/2026)
+
+### Giao diện và chức năng hiện hành
+
+- **Danh mục & vị trí → Vị trí kho** dùng `catalog/LocationManagementMap.vue` và API cấu hình riêng, không dùng bản đồ tồn `inventory/RackMap.vue`. Quyết định này thay thế chế độ dùng chung/ẩn overview và nhận định chưa có khóa riêng ở mục 56.
+- Chỉ có **Đang dùng** (ô được phép nhận/xếp hàng mới) và **Khóa** (ngừng xếp hàng mới). Đây không phải trạng thái có hàng/trống/đã giữ/cách ly. Không hiển thị mã Thùng, SKU, chủ hàng, số tồn hoặc sức chứa tại vị trí. Màn Tồn kho vẫn giữ dữ liệu tồn như trước.
+- Mặc định **3 kệ nằm ngang mỗi hàng**, chọn 2/3/4 kệ mỗi hàng; có lối đi dọc giữa các kệ cùng hàng và lối đi ngang giữa các hàng. Bố cục này chỉ là cách xem sơ đồ minh họa, không đổi tọa độ hoặc di chuyển hàng. Vẫn 20 kệ đơn × 5 tầng × 100 ô; mỗi đoạn 10 cột, 200 ô/tầng, không render 10.000 nút cùng lúc.
+- Có chọn tầng/đoạn, tìm mã và lọc hai trạng thái. Tìm mã legacy vẫn mở được popup cấu hình, không tự đưa địa chỉ cũ vào sơ đồ layout 2. Tọa độ chưa khai báo chỉ là placeholder, không giả thành một vị trí đang dùng.
+- Bấm một ô mở popup chỉ gồm mã, trạng thái, kệ/tầng/cột và lý do thay đổi. **Khóa vị trí / Mở vị trí** lưu thực vào PostgreSQL, không đổi màu chỉ ở trình duyệt. Đang lưu khóa đóng popup; lỗi giữ nội dung để thử lại, version xung đột phải tải lại dữ liệu. Không có nút khóa giả hay thay bằng thao tác giữ tồn.
+
+### Nghiệp vụ, API và dữ liệu
+
+- Chính sách đã thông báo khi triển khai: khóa chỉ ngăn nhập/xếp mới, kể cả ô đang có hàng; không làm thay đổi số tồn, cách ly, reservation, quét hoặc ngăn xuất hàng đã có. Mở lại cho phép xếp vào ô nếu các điều kiện vị trí trống/cấp lưu kho vẫn thỏa mãn.
+- `GET /api/v1/locations/management`: chỉ `catalog.manage`, projection cấu hình có DTO/OpenAPI rõ ràng, không truy vấn/phát hàng tồn. `POST /api/v1/locations/{id}/availability`: cần version, boolean `is_blocked`, lý do 3–300 ký tự, CSRF và Idempotency-Key. Admin chỉ đổi vị trí thuộc kho tổng; các role khác bị từ chối ở server.
+- Lệnh khóa/mở khóa bản ghi kho rồi vị trí, cùng thứ tự với putaway; version cũ trả 409, retry cùng key trả kết quả cũ, audit `location.availability` giữ trạng thái trước/sau và lý do. Digest catalog realtime gồm `isBlocked` và `version`, nên các tab khác được làm mới sau commit, không ghi thành công offline.
+- Auto putaway một Thùng/ô và putaway legacy đều bỏ qua ô khóa; chọn ô khóa thủ công bị từ chối. Hết ô đang dùng đúng tầng trả lỗi và rollback, không xếp sang tầng sai hoặc bỏ qua giới hạn khóa. Chỉ thêm cấu hình, không backfill hay sửa chứng từ/tồn cũ.
+- Đã sao lưu database trước thay đổi vào `distriflow/backend/backups/before-location-availability-20261212.dump` (gitignore, không chia sẻ/commit). Đã áp dụng migration **20261212_15** thêm `storage_locations.is_blocked NOT NULL DEFAULT false` và `version NOT NULL DEFAULT 1`; toàn bộ 10.800 địa chỉ cũ giữ nguyên, mặc định chưa khóa. Downgrade từ chối khi còn ô khóa để tránh âm thầm mở lại.
+- PostgreSQL hiện hành: **33 bảng, 188 cột, 58 FK**. Metadata, từ điển dữ liệu mục 11, Mermaid ERD, ERD [catalog](docs/diagrams/erd-catalog.svg)/[đầy đủ](docs/diagrams/erd-full.svg), OpenAPI và database-status đã được cập nhật từ schema thực tế. Các SQL snapshot lịch sử vẫn được đánh dấu lịch sử, không dùng để ghi đè DB hiện tại.
+
+```mermaid
+flowchart LR
+    View[Danh mục: cấu hình vị trí] --> Read[GET locations/management]
+    Read --> Location[StorageLocation: is_blocked + version]
+    View --> Change[Khóa / mở + version + lý do]
+    Change --> Guard[RBAC + scope + CSRF + idempotency]
+    Guard --> Lock[Lock kho rồi lock vị trí]
+    Lock --> Location
+    Location --> Audit[Audit + realtime catalog]
+    Location -. bỏ qua ô khóa .-> Putaway[Xếp nhập mới]
+    Inventory[Tồn kho: hàng / mã Thùng / lượng tồn] -. màn riêng .-> RackMap[RackMap]
+```
+
+### Kiểm chứng và giới hạn
+
+- Build/type-check và **65 unit frontend** đạt; **7 E2E liên quan** đạt: ba kệ cùng hàng, đổi bốn kệ/hàng, 19 lối đi, hai trạng thái không hiện inventory, lưu khóa/mở/reload, lỗi giữ nội dung, tìm ô cuối kho/địa chỉ legacy, hồi quy sản phẩm và sơ đồ Tồn kho. Kiểm tra 1440/1024/390/360px; điện thoại cuộn trong vùng sơ đồ, không tràn toàn trang.
+- **37 kiểm thử PostgreSQL** đạt cho vị trí/putaway/kệ/Thùng, gồm sửa đồng thời cùng version chỉ một lệnh commit, bỏ qua ô khóa, rollback hết chỗ và vẫn xuất được Thùng đã có trong ô khóa. **6 kiểm thử SQLite đạt, 1 ca đồng thời dành riêng PostgreSQL được skip**. `alembic check` không phát hiện schema drift. Các lệnh test khóa/mở chỉ chạy trong database test, không tự khóa bất kỳ ô nào của kho đang dùng.
+- Ảnh: [bố cục desktop](docs/screenshots/location-management/layout-1440.png), [mobile](docs/screenshots/location-management/layout-390.png), [popup sau khi khóa](docs/screenshots/location-management/locked-location-dialog.png). Proposal: [phạm vi và chính sách](docs/proposals/location-availability.md). Lint vẫn vướng cấu hình ESLint 9 có sẵn; không tuyên bố toàn bộ test suite đạt hay đã khảo sát bản vẽ kho vật lý.
+
+## 56. Danh mục vị trí không hiển thị tổng quan tồn kho (12/12/2026)
+
+- Catalog truyền `showOverview=false` vào RackMap dùng chung: ẩn khối tiêu đề/tên kho/mô tả, 4 thẻ thống kê và banner đếm vị trí/tồn ngoài sơ đồ. Không hiện số ô có hàng, thanh tỷ lệ theo tầng, số lượng theo kệ và bộ đếm trên chú giải. Giữ chọn tầng/kệ, 19 lối đi, tìm kiếm, trạng thái ô và chi tiết ô.
+- Nút icon tải lại chuyển vào thanh chế độ sơ đồ; lỗi API và cảnh báo dữ liệu cũ do tải lỗi vẫn hiển thị, không biến lỗi thành dữ liệu rỗng. Phần Tồn kho giữ overview mặc định; không xóa hay đổi dữ liệu legacy.
+- Chỉ thay giao diện và props dùng chung, không sửa DB/API. **Chưa có khóa/mở StorageLocation độc lập trong schema/API hiện tại**; tính năng khóa tồn không phải khóa ô. Chưa thêm nút khóa giả hoặc tự thay đổi quy tắc putaway/xuất hàng. Cần chốt khóa chỉ chặn nhập vào ô hay chặn cả xuất trước khi triển khai phần này.
+- Proposal: [phạm vi](docs/proposals/catalog-map-overview.md). Kiểm thử phân biệt Catalog không có overview và Inventory vẫn có overview, sơ đồ/tìm ô/đổi tầng hoạt động; build/type-check và 3 E2E liên quan đạt. Giới hạn lint có sẵn của repo không đổi.
+
+## 55. Vị trí kho chỉ giữ sơ đồ kệ đơn và lối đi giữa các kệ (12/12/2026)
+
+- **Danh mục & vị trí → Vị trí kho** mở thẳng sơ đồ; bỏ công tắc Danh sách/Sơ đồ, bảng vị trí, bộ lọc danh sách, phân trang/nhảy trang vị trí và form thêm mã vị trí rời. Bảng sản phẩm và phân trang sản phẩm giữ nguyên. Quyết định này thay thế phần giao diện danh sách ở mục 51/53.
+- `RackFloorPlan.vue` dùng chung với Tồn kho: 20 kệ đơn, có **19 lối đi** nằm giữa mọi hai kệ liền nhau, không còn xếp hai kệ thành một cặp. Lối đi có nền nhạt, viền nét đứt và nhãn rõ ràng; không tính là vị trí lưu hàng.
+- Giữ 5 tầng/kệ × 100 ô = 10.000 vị trí, một Thùng/ô; mỗi đoạn hiển thị 20 cột. Giữ tìm mã/SKU, trạng thái màu kèm ký hiệu, chọn ô, đổi tầng/đoạn và mặt đứng. Không đổi cấp lưu kho hoặc thuật toán xếp hàng để khớp hình minh họa.
+- Không xóa địa chỉ legacy, SKU, tồn, mã Thùng hoặc dữ liệu test; cảnh báo vị trí/tồn ngoài sơ đồ vẫn hiển thị. Không sửa schema/ERD/API hoặc mở rộng quyền; thiếu cấu hình kho không tải/cho khởi tạo sơ đồ, người không có `inventory.manage` không được xem.
+- Kiểm chứng: build/type-check và **65 unit** đạt; **10 E2E liên quan** đạt cho sơ đồ trực tiếp, 20 kệ/19 lối/thứ tự lối đi, 400 ô/phân đoạn, tìm ô cuối K20-T05-C100, mặt đứng, trạng thái/lỗi API và hồi quy danh mục. Test vị trí xác nhận API địa chỉ trước/sau xem sơ đồ không thay đổi; chỉ khởi tạo vị trí trong database test cô lập.
+- Ảnh: [kệ đơn desktop](docs/screenshots/location-navigation/single-racks-1440.png), [điện thoại](docs/screenshots/location-navigation/single-racks-390.png). Phạm vi: [proposal](docs/proposals/map-only-single-racks.md). Giới hạn lint cấu hình ESLint 9 của repo vẫn còn; không tuyên bố toàn bộ test suite đạt.
+
+## 54. Nạp dữ liệu ảo kiểm thử toàn hệ thống (12/12/2026)
+
+Đã áp dụng batch **synthetic-load-20261212-v1** vào PostgreSQL theo yêu cầu người dùng. Đây là dữ liệu tổng hợp, không phải hàng tồn hoặc giao dịch thực tế. Không xóa/ghi đè dữ liệu cũ và không đổi mật khẩu hiện có. Schema/ERD không thay đổi, revision vẫn `20261212_14`.
+
+| Nhóm dữ liệu | Thêm mới | Tổng sau khi nạp |
+| --- | ---: | ---: |
+| Tài khoản | 60: mỗi nhóm supplier/retailer/shipper 20 | 65 |
+| SKU | 120, đủ 5 cấp lưu kho, đơn vị Thùng | 128 |
+| Quan hệ cung ứng | 240 | 246 |
+| Phiếu nhập | 180 | 181 |
+| Mã Thùng riêng | 1.800 | 1.800 |
+| Dòng tồn/vị trí ghi sổ | 1.440 | 1.449 |
+| Phiếu xuất | 120, mỗi phiếu 3 mặt hàng | 121 |
+| Nhiệm vụ bàn giao/giao nhận | 84 | 85 |
+| Biên bản đã bàn giao | 40 | 41 |
+
+### Cách tìm và test
+
+- Làm mới trang. Sản phẩm mang mã `TEST-V1-*`; nhập `NK-TEST-V1-*`, xuất `XK-TEST-V1-*`, bàn giao `BG-TEST-V1-*`. Tài khoản mới có tên `[TEST] ...`, username `test.v1.supplier.*`, `test.v1.retailer.*`, `test.v1.shipper.*`.
+- Tài khoản hiện tại **pepsi** xem được 120 phiếu nhập; **retailer** xem được 81 phiếu xuất gồm 1 phiếu cũ; **shipper** xem được 51 nhiệm vụ gồm 1 nhiệm vụ cũ. Admin thấy toàn bộ dữ liệu trong kho tổng. Không gán thêm role hoặc chuyển đối tác của tài khoản đang sử dụng.
+- Có phiếu nhập chờ duyệt, từ chối, đã duyệt chưa quét, quét dở, quét đủ chưa kiểm nhận, đã kiểm nhận chờ xếp và đã nhập kho. Dùng app quét nhập trên các phiếu đã duyệt còn mã chưa quét, xem tem/mã từ phiếu tương ứng; không quét lại mã của phiếu đã nhập.
+- Có phiếu xuất chờ duyệt, đã hủy, đã giữ, đã soạn; nhiệm vụ chưa phân công, chờ shipper, đến kho, chờ kho xác nhận, đang giao, đã đến đại lý, chờ đại lý xác nhận và hoàn thành. Dùng các phiếu chưa hoàn tất để tiếp tục test; không sửa lịch sử đã chốt.
+- Thêm 1.440 Thùng qua luồng kiểm nhận/xếp vị trí; đã xuất mô phỏng 120 Thùng đúng tại bàn giao. Còn **1.320 Thùng tại 1.320 ô riêng**: 1.122 khả dụng, 186 đang giữ, 12 cách ly. Tầng lưu kho đúng cấp 5→1, 4→2, 3→3, 2→4, 1→5. Không trộn/tự tách tồn legacy cũ.
+- Mật khẩu tài khoản test mới được sinh ngẫu nhiên và lưu bằng cơ chế bảo mật hiện có; admin xem trong popup sau khi xác thực lại hoặc đặt lại mật khẩu qua giao diện. Không ghi vào báo cáo/log hoặc sửa `accounts.local.json`. Mật khẩu tài khoản chính giữ nguyên.
+- Thông báo lấy từ audit các chuyển bước chuẩn, có dữ liệu cho cả bốn role; không thêm bộ đếm giả. Thời gian là lúc tạo dữ liệu mô phỏng, không dựng lịch sử lùi ngày. Mọi quét/xác nhận tự tạo trong batch là mô phỏng, không phải bằng chứng người dùng đã quét/giao hàng vật lý.
+
+### Công cụ và kiểm chứng
+
+- Công cụ: `backend/app/setup/synthetic_load.py`, mặc định chỉ dry-run; không tự nạp khi startup. Có transaction toàn batch, khóa kho, receipt idempotent và kiểm tra bản ghi cũ không đổi trước commit; lỗi rollback toàn bộ. Chạy lại cùng batch không thêm trùng. Không có lệnh tự xóa/reset dữ liệu.
+- Từ `distriflow/backend`, xem kế hoạch: `python -m app.setup.synthetic_load`. Nạp/chạy lại: `python -m app.setup.synthetic_load --apply --confirm-synthetic --admin admin --supplier pepsi --retailer retailer --shipper shipper`.
+- Đã sao lưu trước khi nạp vào `distriflow/backend/backups/before-synthetic-load-20261212.dump` (được gitignore; chứa dữ liệu riêng tư, không chia sẻ/commit). Không tự phục hồi hoặc xóa backup.
+- **3 kiểm thử SQLite và 3 kiểm thử PostgreSQL cô lập đạt**, gồm luồng thật qua service, chạy lặp, rollback khi lỗi muộn, chống trùng tiền tố, một Thùng/ô, đúng tầng, số giữ/cách ly/ghi xuất và phạm vi các role. Sau nạp đã chạy lặp không tăng số bản ghi và đối chiếu tồn theo từng mã Thùng trên database đang dùng.
+- Kết quả batch: [synthetic-load-result.json](docs/synthetic-load-result.json). Số dòng thực tế sau nạp: [database-status.json](docs/database-status.json). Proposal: [phạm vi và an toàn dữ liệu](docs/proposals/synthetic-load-data.md). Không khẳng định camera điện thoại vật lý đã được kiểm thử trong đợt nạp này.
+
+## 53. Thanh phân trang thống nhất, gọn theo vùng hiển thị (12/12/2026)
+
+- Chỉnh `shared/components/PaginationBar.vue` dùng chung tại danh mục, tài khoản, nhập/xuất, bàn giao, điều phối, tồn kho, portal đại lý và shipper. Không thay API hoặc lọc phạm vi của từng role.
+- Vùng rộng: tổng kết quả bên trái, chọn 10/20/50 dòng và cụm mũi tên/số trang bên phải. Trang hiện tại có nền xanh và `aria-current=page`; dải số tối đa 7 mục gồm dấu lược, luôn giữ trang đầu/cuối. Không tạo hàng nghìn nút cho danh sách 10.000 vị trí.
+- Vùng hẹp: dùng container query theo bề rộng thực tế của bảng/popup, đổi thành **‹ Trang x/y ›**, xuống tối đa hai hàng cho thông tin và điều khiển trên điện thoại. Nhãn chọn số dòng ẩn ở vùng rất hẹp nhưng giữ tên truy cập; có focus bàn phím và vùng bấm 44px trên thiết bị cảm ứng.
+- Tổng 0 ẩn thanh. Một trang ẩn cụm chuyển trang nhưng giữ chọn số dòng: người dùng vẫn có thể giảm từ 50 xuống 10. Tìm kiếm/đổi số dòng/xóa dữ liệu giữ cơ chế reset và giới hạn trang hiện có. Ô Đến trang vị trí giữ khi có nhiều trang, không hiện cho danh sách rỗng hoặc một trang.
+- Cố định kiểu hiển thị của thanh, không kế thừa grid 4 cột của CSS `nav` mobile toàn cục. Popup cung ứng giữ nút thử lại ổn định khi lỗi thay vì để live refresh thay khối lỗi lúc người dùng đang thao tác.
+- Không sửa database, schema, ERD, quyền hoặc ghi tồn; không thay phân trang frontend thành server pagination. Proposal: [phạm vi thay đổi](docs/proposals/compact-pagination.md).
+- Kiểm chứng: build/type-check, **65 unit** và **19 E2E liên quan** đạt. Kiểm tra admin/supplier/retailer/shipper, điều phối giữ lựa chọn qua trang, tìm kiếm, đổi số dòng, trang đầu/cuối, nhập nhảy trang, trạng thái rỗng/một trang, popup và 1440/1024/390/360px không tràn. Fixture trình bày chỉ chặn API trong trình duyệt test; lệnh tạo vị trí chỉ dùng database test cô lập.
+- Ảnh: [máy tính](docs/screenshots/pagination/pager-1440.png), [1024px](docs/screenshots/pagination/pager-1024.png), [điện thoại 360px](docs/screenshots/pagination/pager-360.png). Lint vẫn bị chặn bởi cấu hình có sẵn thiếu `eslint.config.*` của ESLint 9; không tuyên bố toàn bộ test suite đạt.
+
+## 52. Mặt hàng cung ứng trong tài khoản nhà cung cấp (12/12/2026)
+
+- Các thao tác Làm mới mặt hàng, Thêm mặt hàng và Sửa thông tin dùng icon; có tooltip, tên truy cập cho trình đọc màn hình và vùng bấm 44px. Giữ chữ cho hai tab và các thao tác lưu/hủy để dễ hiểu. Bỏ nút Đóng phía dưới popup chi tiết; dùng dấu × phía trên hoặc Esc, vẫn chặn đóng khi đang lưu.
+- Vào **Tài khoản & đối tác → Nhà cung cấp → bấm tài khoản → Mặt hàng cung ứng**. Popup có hai phần thông tin tài khoản và danh sách mặt hàng; không còn khối quan hệ cung ứng riêng ở cuối trang.
+- Bấm **Thêm mặt hàng** để nhập tên, mã SKU tùy chọn và cấp lưu kho. Đơn vị khóa **Thùng**; bỏ trống mã để API cấp mã hoặc chọn mã có sẵn để liên kết sản phẩm. Nhà cung cấp lấy từ tổ chức đã liên kết với tài khoản, không phải chọn lại.
+- Danh sách chỉ hiển thị mặt hàng của nhà cung cấp đang mở, có tìm kiếm và phân trang 10/20/50 dòng. Lọc theo tổ chức trước khi phân trang; đây là phân trang frontend trên API danh mục quản trị hiện có, không phải API phân trang mới.
+- Khi tài khoản chưa liên kết hoặc liên kết nhiều tổ chức, hiển thị cảnh báo và không cho khai báo nhầm. Đối tác chưa có tài khoản vẫn giữ nguyên, có thể liên kết khi tạo tài khoản qua chức năng hiện có. Nhà cung cấp ngừng hoạt động không được thêm mặt hàng.
+- Lưu lỗi giữ dữ liệu để thử lại; đang lưu khóa đóng popup/đổi phần. Chuyển khỏi thông tin tài khoản sẽ hủy component xem mật khẩu và xóa giá trị hiển thị tạm thời. Không bỏ xác thực lại để xem mật khẩu.
+- Không đổi schema PostgreSQL, API, phân quyền hoặc tồn kho; không xóa SKU/quan hệ hiện có. Supplier vẫn gửi phiếu nhập bằng các SKU được cấp; luồng lưu quan hệ không phát sinh tồn. Cấu trúc dữ liệu vẫn nhiều-nhiều qua bảng liên kết, không nhét danh sách SKU vào bảng tài khoản.
+
+```mermaid
+flowchart LR
+    User[Tài khoản supplier] --> Membership[PartnerMembership]
+    Membership --> Organization[Tổ chức nhà cung cấp]
+    Organization --> Relationship[SupplyRelationship]
+    Relationship --> Sku[SKU sản phẩm]
+    Organization -. tổ chức cố định trong popup .-> Form[Mặt hàng cung ứng]
+    Form -. đọc / lưu qua API hiện có .-> Relationship
+```
+
+- Mã chính: `AccountDetailDialog.vue`, `SupplyRelations.vue`, `supply-api.ts`; tái sử dụng `BaseDialog` với tùy chọn rộng và `PaginationBar`. Proposal: [phạm vi thay đổi](docs/proposals/supplier-account-supplies.md).
+- Kiểm chứng: build/type-check và **61 unit frontend** đạt; **9 E2E liên quan** đạt, gồm lưu SKU tự cấp/thủ công, đơn vị cố định, supplier gửi phiếu nhập đúng mã, hai nhà cung cấp độc lập, phân trang/tìm kiếm, lỗi API và hồi quy tài khoản/mật khẩu. Kiểm thử chỉ ghi vào database test cô lập, không thêm hàng vào PostgreSQL đang sử dụng.
+- Ảnh kiểm thử: [desktop](docs/screenshots/supplier-account-supplies/desktop.png), [mobile](docs/screenshots/supplier-account-supplies/mobile.png). Lint chưa chạy được do cấu hình có sẵn thiếu `eslint.config.*` cho ESLint 9; không khẳng định toàn bộ test suite đạt.
+
+## 51. Phân trang vị trí và mở sơ đồ tại Danh mục (12/12/2026)
+
+- Tab **Vị trí kho → Danh sách** có thanh phân trang ngay trên bảng, chọn 10/20/50 dòng và ô **Đến trang**. Trang không hợp lệ không làm vượt danh sách; thay số dòng/tìm kiếm/bộ lọc đưa về trang đầu.
+- Bộ lọc **Quy cách vị trí**: tất cả, ô một Thùng của layout 2 hoặc vị trí cũ/ngoài sơ đồ. Không ẩn hay xóa địa chỉ lịch sử mặc định; số kết quả theo API và điều kiện đang lọc.
+- Chế độ **Sơ đồ kho** tái sử dụng `inventory/RackMap.vue`: 20 kệ × 5 tầng × 100 ô, xem mặt bằng/mặt đứng, trạng thái tồn thực tế, tìm ô. Chỉ tài khoản có `inventory.manage` thấy nút. Tải component khi mở sơ đồ, không render cả 10.000 ô cùng lúc.
+- Sơ đồ chỉ vẽ layout 2; vị trí lịch sử vẫn nằm ngoài sơ đồ và được thông báo bởi component hiện có. Không tự khởi tạo ô, di chuyển hàng hoặc sửa dữ liệu khi đổi chế độ. Nếu chưa có vị trí, chức năng khai báo của RackMap vẫn yêu cầu xác nhận rõ ràng.
+- Phân trang là phía frontend trên danh mục API đã giới hạn quyền: chỉ render số dòng của trang đang chọn, không thay API thành server pagination. Không thay schema, ERD hoặc tồn kho. Proposal: `docs/proposals/location-pagination-map.md`.
+- Kiểm chứng: build/type-check, 61 unit và 5 E2E liên quan đạt; test tạo 10.000 ô bằng API thật chỉ trong database test cô lập, kiểm tra trang 500, 50 dòng/trang, trang không hợp lệ, lọc địa chỉ cũ, tìm ô cuối kho, chuyển sơ đồ/danh sách và bố cục điện thoại. Ảnh kiểm thử: [danh sách](docs/screenshots/location-navigation/list-desktop.png), [sơ đồ](docs/screenshots/location-navigation/map-desktop.png), [mobile](docs/screenshots/location-navigation/list-mobile.png). Không thay dữ liệu đang vận hành.
+
+```mermaid
+flowchart LR
+    Locations[Vị trí kho] --> List[Danh sách]
+    Locations --> Map[Sơ đồ kho dùng chung RackMap]
+    List --> Filter[Lọc mới / cũ và tìm mã]
+    Filter --> Page[10 / 20 / 50 dòng, nhảy trang]
+    Map --> Current[Layout 2: 10.000 ô]
+    Map --> Notice[Thông báo địa chỉ / tồn ngoài sơ đồ]
+```
+
+## 50. Chỉnh bố cục Danh mục & vị trí (12/12/2026)
+
+- Nguyên nhân hiển thị: `module-grid` chia bảng/khối thao tác thành hai cột; bảng cũ không xuống dòng nên cột cuối phải cuộn ngang dù màn hình rộng.
+- Cho bảng dùng toàn chiều ngang, chuyển **Khai báo hàng cung ứng** lên thanh công cụ cạnh tìm kiếm. Giữ nguyên tất cả thông tin sản phẩm và chủ sở hữu; không xóa tên kho, đổi mã, phân cấp hoặc sửa dữ liệu mẫu/hàng tồn.
+- Cột có độ rộng rõ ràng, tên hàng/quy cách/chủ sở hữu dài xuống dòng, chữ nội dung 14px. Màn nhỏ cuộn ngang trong vùng bảng có thể focus bằng bàn phím, không làm tràn cả trang. Thanh tìm kiếm và nút thao tác tự xuống hàng.
+- Tab Vị trí có form thêm địa chỉ gọn phía trên bảng. Giữ phân trang, tìm kiếm, kho tổng tự xác định, kiểm tra quyền và cảnh báo thiếu cấu hình. Không thay luồng tạo 10.000 ô hoặc tự xếp Thùng.
+- Khi API lỗi chỉ hiện lỗi và nút Thử lại, không hiện bảng trống/số 0 gây hiểu nhầm; không báo thiếu kho khi lỗi thực tế là chưa tải được API. Không đổi schema, API hay ERD.
+- Mã chính: `frontend/src/features/catalog/CatalogPage.vue`; kiểm thử bố cục dùng fixture chỉ trong trình duyệt test, không ghi dữ liệu giả vào PostgreSQL. Phạm vi: `docs/proposals/catalog-layout-fix.md`.
+- Kiểm chứng: build/type-check và 61 unit frontend đạt; 4 E2E đạt cho bố cục 1440/1024/390/360px, nội dung dài không cắt trên desktop, cuộn vùng bảng mobile, tìm kiếm/phân trang, lỗi API/thử lại và hồi quy lưu vị trí/thiếu kho. Ảnh kiểm thử [desktop](docs/screenshots/catalog-layout/products-1440.png), [mobile](docs/screenshots/catalog-layout/products-390.png). Giới hạn lint của repo không thay đổi.
+
+## 49. Popup tài khoản và thông tin chi tiết (12/12/2026)
+
+- Bỏ form cố định bên phải; bảng tài khoản dùng toàn chiều ngang. Icon **+** cạnh Làm mới mở popup tạo theo tab đang chọn: shipper, nhà cung cấp hoặc đại lý. Icon bút mở popup sửa, không thay đổi role. Thông tin loại hàng của supplier vẫn giữ.
+- Bấm tên/dòng tài khoản hoặc nút tên đăng nhập để mở **Thông tin tài khoản**: tên, tên đăng nhập, vai trò (nhãn + mã role), trạng thái, thời gian tạo, cập nhật gần nhất và phần xem mật khẩu. Chi tiết lấy mới qua `GET /api/v1/directory/{user_id}`, chỉ admin có `accounts.manage`, no-store, không trả mật khẩu/hash/ciphertext.
+- Hai mốc thời gian lấy từ nhật ký `directory.create/update/delete` thực tế theo `object_id`. Dữ liệu cũ không có nhật ký hiện **Chưa ghi nhận**. Không gán thời điểm triển khai làm ngày tạo; không thêm cột DB hoặc backfill ngày giả.
+- Mật khẩu giữ quy trình xác thực lại mật khẩu admin qua endpoint cũ; popup xác thực mở lồng trên popup chi tiết/sửa. Chỉ giải mã khi server cho phép, ẩn sau 30 giây hoặc khi rời cửa sổ, không lưu browser storage và không đưa vào thông báo/command receipt. Tài khoản chỉ có hash cũ không được suy ra mật khẩu.
+- Tách `AccountEditorDialog.vue`, `AccountDetailDialog.vue`; dùng `shared/components/BaseDialog.vue` dựa trên dialog native: modal/focus bàn phím, Escape, trả focus về nút mở, cuộn nội dung trên màn nhỏ. Lỗi lưu nằm trong popup, không đóng hoặc báo thành công khi API lỗi; xóa vẫn cần xác nhận.
+- Không đổi bảng/FK/migration; ERD mục 11 vẫn đúng. Cập nhật API contract và proposal `docs/proposals/account-dialogs.md`. Các thao tác tạo/sửa trong kiểm thử chỉ dùng database test cô lập, không tạo tài khoản thật.
+- Kiểm chứng: build/type-check, 61 unit frontend, 24 backend tests trên SQLite và chạy lại 24 test trên PostgreSQL đạt. E2E popup ba nhóm, chi tiết/thời gian, sửa từ chi tiết, Escape/focus, xem mật khẩu lồng nhau và hồi quy bảo vệ mật khẩu đạt. Ảnh [desktop](docs/screenshots/account-dialogs/detail-desktop.png), [mobile](docs/screenshots/account-dialogs/detail-mobile.png). Các giới hạn lint đã nêu ở mục 48 không thay đổi.
+- Tổng 8 E2E liên quan đạt qua hai lượt: bổ sung lỗi lưu trùng tài khoản giữ popup, lỗi tải chi tiết/thử lại và hồi quy tạo–sửa–xóa của cả ba nhóm.
+
+```mermaid
+flowchart LR
+    List[Danh sách tài khoản] --> Plus[Icon cộng]
+    Plus --> Editor[AccountEditorDialog]
+    List --> Detail[AccountDetailDialog]
+    Detail --> ReadAPI[GET directory / id]
+    ReadAPI --> Audit[Ngày giờ từ AuditLog thực tế]
+    Detail --> Reauth[Xác thực lại admin]
+    Reauth --> Password[Hiện tạm mật khẩu được phép xem]
+    Detail --> Editor
+    Editor --> SaveAPI[API tạo / sửa hiện có]
+```
+
+## 48. Bỏ kho khỏi dữ liệu tài khoản (12/12/2026)
+
+Cập nhật UI: hai nút Sửa/Xóa trên ba nhóm tài khoản dùng icon bút/thùng rác,
+có tooltip, nhãn hỗ trợ trình đọc màn hình và focus bàn phím. Xóa vẫn cần xác nhận;
+không thay đổi API, dữ liệu hoặc quyền. Vùng bấm 36px, thiết bị cảm ứng 44px.
+Build/type-check và E2E cho icon trên cả ba nhóm đã đạt: sửa bằng bàn phím,
+mở/hủy xác nhận xóa, giữ nguyên tài khoản; ảnh desktop/mobile bên dưới đã cập nhật.
+
+- Đã xóa vật lý cột `users.warehouse_scope` bằng migration `20261212_14`, bỏ trường `warehouseName` khỏi API `/directory`, `/accounts`, DTO frontend và giao diện ba nhóm Shipper/Nhà cung cấp/Đại lý. Chỉ còn cột **Trạng thái**; không thay bằng cột kho khác trên tài khoản.
+- Kho vận hành lấy từ `core/warehouse.py`: database có đúng một kho thì tự dùng kho đó. Nếu giữ nhiều kho lịch sử, người vận hành phải đặt `CENTRAL_WAREHOUSE_ID` ở backend, dùng chung toàn hệ thống. Thiếu/sai/trùng tên cấu hình trả lỗi, không đoán kho. Đây không phải trường tài khoản.
+- Bỏ cơ chế tự ghi kho khi đăng nhập của mục 47. API gán phạm vi cũ trả **410 Gone**, không thay đổi tổ chức hoặc cấp quyền. Admin quản lý ba nhóm tài khoản; đại lý/nhà cung cấp vẫn giới hạn bởi membership và quan hệ SKU, shipper theo nhiệm vụ được giao.
+- Giữ Warehouse, tên kho trong dữ liệu kho/chứng từ, FK kho trên tồn/vị trí/phiếu và audit lịch sử. Không xóa kho HUYTUANTOAN, tài khoản, mật khẩu, chứng từ hay tồn. Bỏ trường tài khoản không có nghĩa bỏ thực thể kho.
+- Migration chỉ xóa khi mọi phạm vi cũ khác rỗng khớp kho tổng. Nếu không khớp sẽ dừng, không tự chuyển tài khoản khác kho. Downgrade dựng lại cột với kho tổng chung, **không khôi phục chính xác khác biệt rỗng/đã gán trước đây**; muốn nguyên trạng cần bản sao lưu database trước migration.
+- Đối chiếu PostgreSQL trước/sau: 5 tài khoản, 1 kho, 10.800 địa chỉ (10.000 ô mới + 800 địa chỉ lịch sử), 1 phiếu nhập, 1 phiếu xuất, 1 nhiệm vụ, 9 dòng số dư, tổng tồn 4.900 và 0 mã Thùng đều không đổi. Schema hiện tại **33 bảng, 186 cột, 58 FK**, Alembic check không còn thay đổi chờ áp dụng. Đây là số đếm kiểm chứng, không khẳng định dữ liệu mẫu cũ là dữ liệu kinh doanh thật.
+- Đã cập nhật từ điển dữ liệu mục 11, metadata và ERD. Quan hệ vật lý không đổi vì cột bị bỏ vốn là chuỗi, không phải FK. Chi tiết: `docs/proposals/remove-account-warehouse-field.md`.
+
+Kiểm chứng:
+
+- 61 backend tests đạt trên PostgreSQL test cô lập: migration upgrade/downgrade, từ chối phạm vi cũ khác kho, tài khoản/API không còn trường kho, phân quyền, mật khẩu, supplier intake và scanner. Thêm 9 test supplier intake/phân phối đạt trong lượt PostgreSQL riêng. Không dùng database vận hành cho dữ liệu kiểm thử.
+- Hai nhóm SQLite liên quan đạt 34 test mỗi nhóm, mỗi nhóm bỏ qua một test cạnh tranh yêu cầu PostgreSQL. Build/type-check và 61 unit frontend đạt.
+- 11 E2E liên quan đạt qua các lượt chạy: trạng thái trên cả ba nhóm tài khoản, API không chứa trường kho, desktop/mobile không tràn trang, bốn ranh giới role, danh mục/vị trí, kho mặc định, phiếu nhiều SKU, mobile quét nhập và bàn giao shipper. Lượt đầu test bảng tài khoản chọn nhầm hai bảng ở tab supplier; đã sửa selector và chạy lại đạt.
+- Ảnh: [tài khoản desktop](docs/screenshots/central-warehouse/account-status-desktop.png), [mobile](docs/screenshots/central-warehouse/account-status-mobile.png).
+- Giới hạn công cụ: frontend ESLint chưa chạy được vì repo thiếu `eslint.config.*` cho ESLint 9; Python hiện tại chưa cài Ruff. Không tuyên bố lint hoặc toàn bộ test suite đạt; các giới hạn test legacy nêu ở mục 47 vẫn giữ.
+
+```mermaid
+flowchart LR
+    Config[Kho tổng cấp hệ thống] --> Warehouse[Warehouse]
+    Account[Tài khoản: tên, đăng nhập, role, trạng thái] --> Membership[Tổ chức đối tác]
+    Membership --> Permission[Quyền trên chứng từ / SKU]
+    Warehouse --> Documents[Phiếu nhập / xuất, tồn, vị trí]
+    Permission --> Documents
+    Account --> Task[Nhiệm vụ shipper được giao]
+```
+
+## 47. Vận hành một kho tổng (12/12/2026)
+
+> Lịch sử: mục 48 thay thế phần lưu và tự gán phạm vi trên tài khoản bên dưới.
+
+- Bỏ nút **Thiết lập kho**, **Gán phạm vi** trong Tài khoản & đối tác. Bookmark cũ `/admin/warehouses` chuyển về Danh mục, `/admin/account-scopes` chuyển về Tài khoản; không còn tải hai màn cấu hình này.
+- Bỏ chọn kho khi thêm vị trí, tạo yêu cầu xuất và soạn phiếu xuất đại lý; bỏ bộ lọc nhiều kho trên danh sách bàn giao. Tự lấy đúng một kho được API cho phép. Không có hoặc có nhiều kho khả dụng thì chặn lưu/gửi và thông báo lỗi cấu hình, không chọn ngẫu nhiên.
+- Tài khoản mới tiếp tục kế thừa kho admin khi tạo. Tài khoản cũ chưa có phạm vi tự nhận kho khi **đăng nhập thành công**, chỉ nếu database có đúng một kho. Có audit `account.default-warehouse`; không ghi đè phạm vi đã có, không đổi tổ chức, mật khẩu hay nhiệm vụ. Phiên cũ của tài khoản chưa có kho cần đăng nhập lại.
+- Giữ bản đồ **20 kệ × 5 tầng × 100 ô = 10.000 vị trí**, một Thùng/ô, tự xếp theo cấp. Bỏ gán *phạm vi kho* không có nghĩa bỏ địa chỉ vật lý hoặc tự di chuyển tồn cũ.
+- Không xóa bảng Warehouse, tài khoản, vị trí, tồn hay chứng từ; không có migration/seed mới, ERD không đổi. Backend vẫn kiểm tra kho, tổ chức và nhiệm vụ từng bản ghi. API cấu hình cũ giữ tương thích cho vận hành kỹ thuật; không xuất hiện trong luồng hằng ngày. Hệ thống mới chưa có bản ghi kho cần được cấu hình bởi người vận hành, không tự sinh kho giả.
+- Kiểm tra read-only PostgreSQL khi sửa: đúng **1 kho**, **2 tài khoản hoạt động chưa gán kho**; không đăng nhập bằng tài khoản thật để thay đổi dữ liệu.
+
+```mermaid
+flowchart LR
+    Supplier[Nhà cung cấp] --> Inbound[Phiếu nhập]
+    Inbound --> Warehouse[Kho tổng mặc định]
+    Warehouse --> Slots[10.000 ô lưu Thùng]
+    Retailer[Đại lý] --> Outbound[Phiếu xuất]
+    Warehouse --> Outbound
+    Outbound --> Shipper[Shipper được phân công]
+    Shipper --> Retailer
+```
+
+Mã chính: `shared/warehouse.ts`, form Danh mục/vị trí, RequestEditor, RetailerExportDraft,
+routes operations và `auth/service.py`. Chi tiết phạm vi tích hợp: `docs/proposals/single-central-warehouse.md`.
+
+Kiểm chứng cho thay đổi này:
+
+- Build/type-check thành công, 61 unit frontend đạt.
+- 26 backend tests kho mặc định/quyền truy cập/quản lý tài khoản đạt trên SQLite và chạy lại trên PostgreSQL test riêng (không dùng bảng nghiệp vụ đang vận hành).
+- 8 E2E đạt: ranh giới bốn role, thêm vị trí không chọn kho, bookmark cũ, chặn lưu khi thiếu kho; nhập hai SKU qua quy trình quét/kiểm nhận/xếp vị trí rồi gửi một phiếu xuất từ giao diện đại lý, kho tự điền đúng.
+- Hồi quy scanner: 19 backend tests đạt, một test cạnh tranh PostgreSQL bỏ qua trên lượt SQLite; 2 E2E bổ sung đạt cho mobile quét nhập → admin kiểm nhận/xếp ô → xuất/bàn giao shipper và chặn admin kiểm nhận khi quét chưa đủ. Tổng 10 E2E liên quan đạt. Không phát hành lại APK vì không thay mã native.
+- Giới hạn bộ hồi quy cũ: `test_workflow.py` còn hai test dùng SKU đơn vị “chiếc” và tồn gộp chưa có mã Thùng, bị quy tắc từng Thùng hiện tại từ chối (422/409). Một số test phiếu xuất cũ trong `modules-workflow.spec.ts` phụ thuộc tồn do test chạy trước tạo, không chạy độc lập trên fixture trống. Không bỏ kiểm tra nghiệp vụ để làm các test này xanh; đã thêm E2E kho tổng tự chuẩn bị hàng qua API thật trên database test. Không tuyên bố toàn bộ test suite đạt.
+
+## 46. Nền và giao diện các cổng web (12/12/2026)
+
+Làm mới lớp trình bày, không đổi route, quyền, API, số tồn, phiếu hoặc các bước quét.
+Không thêm thư viện, ảnh/font ngoài hoặc dữ liệu minh họa vào kho đang sử dụng.
+
+- Admin/nhà cung cấp: sidebar navy, logo dùng biến thể chữ sáng đã có, mục đang
+  chọn teal. Dải tiêu đề trang và dashboard có nét vẽ kệ kho/tuyến giao nhận;
+  nền ngoài bảng chuyển sắc nhẹ. Bảng, form, popup vẫn surface trắng dễ đọc.
+- Đại lý: giữ điểm nhấn xanh lá, nền xanh nhạt, phần giới thiệu có khung; banner
+  kho dùng ảnh có sẵn với lớp màu để tiêu đề trắng rõ hơn.
+- Shipper web: giữ màu cam và bốn tab, thêm dải tiêu đề navy với nét kho vận.
+- Đăng nhập: giữ ảnh kho và form, bổ sung ánh màu teal/amber nhẹ cùng hạt nền tĩnh;
+  không đổi xác thực hoặc cách báo lỗi.
+- Không animation nền. Pseudo-element không bắt click; bản in bỏ nền trang trí
+  và đưa chữ tiêu đề về màu tối. Đây là thay đổi **website**, không chỉnh APK Android.
+
+Tệp chính: `frontend/src/surface-theme.css` được import sau theme cũ trong `main.ts`;
+`public/brand/warehouse-lines.svg` là vector trang trí nội bộ, không phải bản đồ thực tế.
+`AdminLayout.vue`/`PartnerShell.vue` dùng prop `dark` của logo dùng chung;
+`LoginPage.vue` chỉ đổi lớp phủ nền. Không cần migration, ERD/class nghiệp vụ giữ nguyên.
+
+Kiểm tra: build kèm vue-tsc qua; **58 unit tests** qua; **11 E2E** branding/surface
+qua, gồm đăng nhập bằng bàn phím, lỗi API, logo, asset SVG, không tràn toàn trang
+ở 1440/1024/390/360, chữ tiêu đề và chế độ in. Không chạy lại toàn bộ nghiệp vụ backend
+vì lượt này không sửa backend. ESLint web vẫn có giới hạn thiếu `eslint.config.*`
+đã ghi ở các mục trước, không coi build là bằng chứng lint thành công.
+
+Đã xem ảnh desktop/mobile sau tải đầy đủ:
+[Admin desktop](docs/screenshots/surfaces/admin-1440.png),
+[Admin 360px](docs/screenshots/surfaces/admin-360.png),
+[Đại lý](docs/screenshots/surfaces/retailer-1440.png),
+[Shipper web](docs/screenshots/surfaces/shipper-390.png).
+Ảnh dùng database test riêng; không coi các số đếm trong ảnh là dữ liệu thật của kho.
+
+## 45. Ứng dụng mobile chỉ quét nhập kho (12/12/2026)
+
+### Phạm vi hoàn thành
+
+Đã tạo app Android native riêng **TTH Quét nhập kho**, app ID
+`com.distriflow.inboundscanner.debug`, không gộp với trang admin hoặc app shipper.
+[APK cài thử](distriflow/artifacts/TTH-Inbound-Scanner-debug.apk),
+[hướng dẫn cài/kết nối/build](distriflow/android-inbound-scanner/README.md),
+[metadata và SHA256](distriflow/artifacts/inbound-scanner-build.json).
+
+- Đăng nhập bằng tài khoản admin của kho, chọn phiếu nhập đã được duyệt và có mã
+  riêng từng Thùng. Không tạo tài khoản/role mới, không đổi mật khẩu đã có.
+- 100 kiện bắt đầu **0/100**; mỗi mã đúng lần đầu tăng một: **1/100**, **2/100**…
+  Không tự đánh dấu theo số kế hoạch, không có nút quét hàng loạt. Mã sai/trùng không tăng.
+- Camera có chế độ quét liên tiếp; có ô mã/đầu đọc bàn phím dự phòng. Chỉ báo nhận
+  thành công sau khi server trả lời. Bộ đếm luôn lấy từ PostgreSQL qua API.
+- Đủ **100/100** chỉ báo **Chờ admin kiểm nhận**. App không duyệt phiếu, không kiểm
+  nhận, không xếp vị trí, không nhập/xuất tồn hoặc xác nhận giao hàng.
+- **Admin → Nhập kho** chỉ còn tiến trình readonly, thanh tiến độ, danh sách mã/tem
+  và thao tác xử lý phiếu. Không hiện form hoặc camera quét nhập. Nút kiểm nhận vẫn
+  khóa khi chưa đủ mã. Quét xuất và app shipper hiện có không đổi.
+- Danh sách phiếu/lịch sử kiện phân trang SQL 20 dòng, giới hạn tối đa 50. App đồng
+  bộ mỗi phản hồi quét và khoảng 5 giây khi đang mở/không nhập; web dùng realtime
+  hiện có, thường khoảng 3 giây cộng thời gian tải API, không phải push nền.
+
+### Ranh giới quyền: cùng tài khoản, khác phiên
+
+`POST /auth/inbound-scanner-login` kiểm tra mật khẩu tài khoản kho trước khi tạo
+session **purpose=inbound-scanner**; profile chỉ trả quyền **inbound.scan**.
+Backend chặn session đó trên tất cả đường dẫn ngoài `/inbound-scanner`, `/auth/me`,
+`/auth/logout`. Có mật khẩu admin để đăng nhập app không có nghĩa app nhận session
+quản trị đầy đủ. Phiên web admin tiếp tục hoạt động riêng, không bị đăng xuất bởi app.
+
+```mermaid
+flowchart LR
+    A[Tài khoản admin trong PostgreSQL] --> B[Đăng nhập web]
+    A --> C[Đăng nhập app quét nhập]
+    B --> D[Phiên web: duyệt / kiểm nhận / xếp vị trí]
+    C --> E[Phiên inbound-scanner: chỉ xem phiếu và quét]
+    E --> F[0/100 → 1/100 → 100/100]
+    F --> G[Admin theo dõi realtime]
+    G --> D
+    E -. Bị chặn .-> X[API quản trị / kiểm nhận / xuất kho]
+```
+
+Quét nhập giữ cookie/CSRF/version/Idempotency-Key và audit theo tài khoản thực hiện.
+Mất mạng/5xx giữ đúng body/version/key để thử lại, khóa mã mới tới khi đối chiếu xong;
+không tự tăng bộ đếm hoặc xác nhận offline. Đóng app mất phiên/lệnh trong RAM: phải
+đăng nhập và tải tiến trình server, mã đã nhận không được đếm lại.
+
+Không ghi password/session/CSRF xuống file, chỉ lưu URL server; tắt backup/transfer.
+HTTP chỉ cho localhost/IP nội bộ ở debug, release chỉ HTTPS; không bỏ TLS hoặc theo
+redirect. Cùng tài khoản admin vẫn được audit cùng người dùng đó, không giả định mỗi
+máy là một nhân viên khác nhau. Khóa/đổi role tài khoản có hiệu lực ở backend.
+
+### Module, API và cơ sở dữ liệu
+
+```text
+distriflow/
+  android-inbound-scanner/      APK, UI native, repository, progress, pending scan
+  android-shipper/              Toolchain/helper HTTP/URL/camera dùng lại có chọn lọc
+  backend/app/modules/
+    auth/                      Phiên đăng nhập có purpose, chặn quyền ngoài scanner
+    inbound/scanner_router.py  Chỉ các endpoint quét nhập
+    inbound/scanner_schemas.py DTO tiến trình, phiếu và lịch sử có OpenAPI
+    inventory/carton_service.py Luật mã đúng/trùng, version và dấu quét hiện có
+  frontend/src/features/
+    inbound/InboundPage.vue    Theo dõi readonly + xử lý chứng từ của admin
+    inventory/CartonPanel.vue  Danh sách/tem/tiến trình dùng chung
+```
+
+| API mobile | Nội dung |
+|---|---|
+| `POST /auth/inbound-scanner-login` | Phiên chỉ quét bằng tài khoản kho |
+| `GET /inbound-scanner?offset=0&limit=20` | Phiếu approved, có QR, đúng kho |
+| `GET /inbound-scanner/{id}` | Version, trạng thái, scanned/total và canScan |
+| `GET /inbound-scanner/{id}/scans` | Lịch sử mã đã nhận, có phân trang |
+| `POST /inbound-scanner/{id}/scan` | Một mã + version; bắt buộc CSRF/idempotency |
+
+Migration **20261212_13** thêm duy nhất cột `access_sessions.purpose` với CHECK
+`web/inbound-scanner`. Phiên cũ mặc định web; không đổi tài khoản, không backfill mã
+hoặc tăng tồn. Đã áp dụng migration và `alembic check` không thấy lệch model/schema.
+Hiện có **33 bảng, 187 cột, 58 FK**; từ điển mục 11 và [ERD vật lý](docs/diagrams/erd-full.svg)
+đã sinh lại từ PostgreSQL. Khi đối chiếu: 0 Carton, tổng tồn cũ 4.900 giữ nguyên;
+phiếu/100 mã trong kiểm thử nằm trong database test riêng, không seed vào kho đang dùng.
+
+```mermaid
+erDiagram
+    USERS ||--o{ ACCESS_SESSIONS : user_id
+    USERS |o--o{ CARTONS : inbound_scanned_by
+    INBOUND_REQUESTS ||--o{ INBOUND_LINES : request_id
+    INBOUND_LINES ||--o{ CARTONS : inbound_line_id
+    ACCESS_SESSIONS {
+        string token_hash PK
+        string user_id FK
+        string purpose "web / inbound-scanner"
+        string csrf_token
+        datetime expires_at
+    }
+```
+
+```mermaid
+classDiagram
+    MainActivity ..> ScannerRepository : login / list / scan / progress
+    ScannerRepository ..> PendingScan : preserve body and key
+    ScannerRepository ..> ScanProgress : validate server counts
+    ScannerRepository ..> ScannerRouter : HTTPS API
+    ScannerRouter ..> AccessSession : scan-only boundary
+    ScannerRouter ..> CartonService : one valid code once
+    CartonService ..> Carton : scan time and actor
+    AdminInboundView ..> CartonService : readonly progress
+```
+
+### Kiểm chứng và giới hạn
+
+- APK debug build, **6 JVM tests qua**, Android lint qua với cảnh báo (toolchain/SDK
+  đã pin, chuỗi giao diện tiếng Việt và API Android cũ). Không tự nâng dependency.
+- Backend SQLite scanner + access + shipper: **31 qua, 1 bỏ qua concurrency**;
+  chạy lại riêng scanner sau khai báo response DTO: **19 qua, 1 bỏ qua**.
+- PostgreSQL database test riêng: **20 scanner tests qua**, gồm hai máy cùng version
+  chỉ một lần tăng, phạm vi kho, CSRF/idempotency, role/khóa/hết phiên và 100 mã không ghi tồn.
+- Frontend build/vue-tsc và **58 unit tests qua**. E2E **3 tests qua**, bao gồm
+  0/100→1/100→100/100 hiển thị trên admin, không còn form/camera quét nhập, chỉ admin
+  mới kiểm nhận, và hồi quy xuất/shipper. Ảnh tại `docs/screenshots/inbound-scanner/`
+  là dữ liệu kiểm thử. ESLint web vẫn thiếu `eslint.config.*` như giới hạn có sẵn.
+- **Chưa kiểm thử UI/camera trên điện thoại hoặc emulator**: lúc kiểm tra không có
+  thiết bị ADB kết nối/AVD cấu hình. APK build không phải bằng chứng camera vật lý
+  đã hoạt động. Không cài lên thiết bị người dùng trong lượt này.
+- Chỉ Android, chưa có iOS/store, push nền hoặc hàng đợi quét offline bền vững.
+
+## 44. Bản đồ 10.000 ô — một Thùng mỗi ô (11/12/2026)
+
+### Quy cách hiện hành
+
+**20 kệ × 5 tầng × 100 ô = 10.000 vị trí**, sức chứa mỗi ô **1 Thùng**.
+Một SKU có thể trải trên nhiều ô, không còn gom cả SKU vào một vị trí. Nhập 100
+Thùng phải quét 100 mã và xếp 100 ô. Không dùng pallet.
+
+| Cấp / kích cỡ quy ước | Tầng | Thùng mỗi ô | Ô mỗi tầng toàn kho |
+|---|---:|---:|---:|
+| 5 · Rất to | 1 | 1 | 2.000 |
+| 4 · To | 2 | 1 | 2.000 |
+| 3 · Vừa | 3 | 1 | 2.000 |
+| 2 · Nhỏ | 4 | 1 | 2.000 |
+| 1 · Rất nhỏ | 5 | 1 | 2.000 |
+
+Ánh xạ cấp vào từng tầng là cách áp dụng yêu cầu Thùng to thấp/nhỏ cao vào 5 tầng.
+Đây là cấu trúc mô phỏng theo yêu cầu, không phải bản vẽ khảo sát hoặc tính toán tải trọng.
+Mã ô mới từ `K01-T01-C001` đến `K20-T05-C100`.
+
+### Giao diện và cấu trúc module
+
+- Vào **Admin → Tồn kho → Bản đồ 10.000 vị trí**.
+- Mỗi tầng có 20 kệ. Chọn đoạn `001–020`, `021–040`, … `081–100` để xem ô nhỏ;
+  mặt bằng tối đa 400 nút, mặt đứng một kệ tối đa 100 nút trong một đoạn.
+- Trống / có hàng / đã giữ / không khả dụng / chưa khai báo có màu, icon và tên
+  trạng thái truy cập được. Bấm ô xem SKU, mã Thùng, lượng giữ và sức chứa 0/1 hoặc 1/1.
+- Tìm theo địa chỉ, SKU, tên hàng, chủ hàng hoặc mã Thùng trên toàn bộ sơ đồ, nhảy
+  đúng kệ/tầng/đoạn. Realtime giữ nguyên lựa chọn, báo dữ liệu cũ nếu tải thất bại.
+- `RackMap.vue`: chọn tầng/kệ/đoạn và chi tiết; `RackFloorPlan.vue`: ô nhỏ 2D;
+  `rack-map.ts`: quy tắc trình bày; `rack-api.ts`: API. Không tạo tồn ở frontend.
+- Backend: `catalog/storage_policy.py` cấp→tầng/sức chứa; `inventory/rack_service.py`
+  tạo/đọc tọa độ; `inbound/sku_putaway.py` lập kế hoạch một Thùng/ô;
+  `inventory/carton_service.py` gắn mã vào ô và giải phóng ô khi xuất.
+- Danh mục và quan hệ cung ứng hiển thị chính sách mới. Vị trí ngoài sơ đồ được gắn
+  nhãn riêng, tránh nhầm địa chỉ cũ với ô mới.
+
+```mermaid
+flowchart LR
+    A[Nhà cung cấp gửi phiếu] --> B[Admin duyệt và quét từng Thùng]
+    B --> C[Kiểm nhận đủ mã]
+    C --> D{Đủ ô trống đúng tầng?}
+    D -- Không --> E[409: không ghi tăng tồn một phần]
+    D -- Có --> F[Khóa kho: mỗi Thùng một ô]
+    F --> G[Giữ hàng / soạn / quét xuất]
+    G --> H[Đủ hai xác nhận kho và shipper]
+    H --> I[Trừ tồn một lần và giải phóng ô]
+    I --> J[Giữ địa chỉ lịch sử của Thùng đã xuất]
+```
+
+### PostgreSQL và an toàn dữ liệu
+
+Migration **20261211_12** đã áp dụng; Alembic check không phát hiện lệch model/schema.
+Schema hiện tại **33 bảng, 186 cột, 58 FK**; [ERD đầy đủ](docs/diagrams/erd-full.svg),
+[ERD nhập kho](docs/diagrams/erd-inbound.svg), từ điển vật lý tại mục 11.
+
+- `storage_locations.layout_version`: 1 giữ địa chỉ cũ; 2 là sơ đồ ô một Thùng.
+  UNIQUE tọa độ có cả phiên bản. CHECK giới hạn layout 2: kệ 1–20, tầng 1–5, ô 1–100.
+- `cartons.slot_id`: FK nullable + UNIQUE cho ô đang chiếm. `location_id` vẫn giữ địa
+  chỉ lịch sử sau xuất. Hai Thùng không thể cùng giữ một `slot_id`.
+- Lập kế hoạch đủ tất cả dòng trước khi ghi tồn, khóa warehouse và ô trong transaction.
+  Hàng cách ly vẫn chiếm một ô, không được cấp xuất; đã giữ chưa giải phóng ô.
+- `sku_locations` chỉ giữ lịch sử cơ chế cũ, không tạo liên kết mới cho luồng ô một Thùng.
+  Phiếu legacy không được ghi tồn gộp vào layout 2.
+- Đã khai báo **10.000 ô mới** trên PostgreSQL đang chạy, có audit lệnh cấu hình.
+  **800 địa chỉ cũ và tổng tồn 4.900 được giữ nguyên**, không tự tách, di chuyển,
+  xóa hoặc sinh dấu quét cho tồn cũ. Khi đối chiếu lần này, bảng `cartons` đang có 0 dòng.
+  Ô mới trống không có nghĩa kho không còn hàng cũ: banner chỉ rõ tồn ngoài sơ đồ.
+
+```mermaid
+erDiagram
+    WAREHOUSES ||--o{ STORAGE_LOCATIONS : warehouse_id
+    SKUS ||--o{ CARTONS : sku_id
+    INBOUND_LINES ||--o{ CARTONS : inbound_line_id
+    STORAGE_LOCATIONS |o..o| CARTONS : "slot_id UNIQUE: chiem o hien tai"
+    STORAGE_LOCATIONS |o..o{ CARTONS : "location_id: dia chi lich su"
+    INVENTORY_BALANCES |o--o{ CARTONS : balance_id
+    STORAGE_LOCATIONS ||--o{ BALANCE_LOCATIONS : location_id
+    INVENTORY_BALANCES ||--o| BALANCE_LOCATIONS : balance_id
+```
+
+```mermaid
+classDiagram
+    class RackMapView {
+        selectedLevel
+        selectedRack
+        segmentOf20Columns
+        jumpToLocation()
+    }
+    class UnitSlotPlanner {
+        planAllBeforePosting()
+        gradeToLevel()
+    }
+    class StorageLocation {
+        layout_version
+        rack_row
+        rack_level
+        rack_bay
+    }
+    class Carton {
+        code
+        slot_id_unique_nullable
+        location_id_historical
+        scanInbound()
+        scanOutbound()
+        releaseSlotOnIssue()
+    }
+    RackMapView ..> StorageLocation : API / realtime
+    UnitSlotPlanner ..> StorageLocation : lock / select empty
+    UnitSlotPlanner ..> Carton : place one carton
+    Carton ..> StorageLocation : active slot and historical address
+```
+
+### Đối chiếu và kiểm thử
+
+- Dùng skill Spreadsheets chỉ đọc đặc tả Agents (M02.03, M03.05, M04.01,
+  M06.02, M08.03), giữ an toàn tồn/phân quyền; quy cách sức chứa theo yêu cầu mới.
+- Frontend: 58 unit tests qua; build kèm vue-tsc qua. ESLint vẫn bị chặn bởi cấu hình
+  ESLint 9 thiếu `eslint.config.*` có sẵn từ trước, không coi là đã lint thành công.
+- Backend SQLite: 47 tests qua, 4 bỏ qua ở suite rack/carton/legacy putaway/cấp;
+  hồi quy product-code/distribution sau cập nhật fixture: 13 qua, 1 bỏ qua.
+  Suite ô một Thùng (đủ 5 cấp, thiếu chỗ, UNIQUE và biên tọa độ): 11 qua, 1 bỏ qua DDL PostgreSQL.
+- PostgreSQL database kiểm thử riêng: 16 tests carton/unit-slot qua; kiểm tra bổ sung
+  luồng 100 Thùng→100 ô→xuất→tái sử dụng ô và migration giữ dữ liệu cũ: 2 tests qua.
+- Trình duyệt: lượt cuối **12/12 tests qua**, gồm 7 bản đồ (phân đoạn, ô cuối,
+  bàn phím, trạng thái, lỗi API, realtime thật) và 5 QR/carton, camera QR giả lập,
+  retry cùng lệnh.
+  Không chạy toàn bộ suite legacy hoặc thử bằng máy quét/điện thoại vật lý.
+- Ảnh có hàng trong `docs/screenshots/rack-map/` là fixture kiểm thử, không phải tồn
+  nghiệp vụ được tạo thêm trong PostgreSQL. Đã xem ảnh desktop/mobile và kiểm tra
+  không tràn ngang toàn trang ở 1440/1024/390/360 px.
+
+## 43. QR riêng từng Thùng và một vị trí cho mỗi SKU (11/12/2026)
+
+> Lịch sử: quy cách một SKU/một ô và sức chứa ở mục này đã được thay thế bởi mục 44. Luồng quét từng Thùng vẫn giữ nguyên.
+
+### Quy tắc hiện hành
+
+Quyết định mới của người dùng thay thế cách chia một SKU ra nhiều ô hoặc gom nhiều
+Thùng vào một kiện của các mục lịch sử 21/22/39. **SKU nhận diện chủng loại**, mã
+`TH-<32 ký tự hex>` nhận diện một Thùng riêng biệt trong suốt luồng nhập–xuất.
+Không thêm tầng pallet; quản lý trực tiếp Thùng → SKU → vị trí.
+
+1. Nhà cung cấp chọn SKU đã được admin cấp và nhập số Thùng. Server tạo đúng số mã
+   Thùng dự kiến trong cùng giao dịch tạo phiếu; chưa tăng tồn, chưa coi là đã quét.
+   Mỗi phiếu mới tối đa 10.000 Thùng, 100 dòng SKU.
+2. Supplier hoặc admin mở phiếu để **In tem trang này** (tối đa 100 tem/trang), dán
+   mỗi tem lên một Thùng. Tem có mã Thùng, SKU/tên hàng, kho và mã phiếu. QR chỉ chứa
+   định danh Thùng, không chứa quyền hay lệnh xác nhận.
+3. Kho duyệt phiếu, quét camera hoặc nhập tay **từng mã Thùng**, chọn Đạt/Cách ly.
+   Nhập 100 Thùng phải có đủ 100 mã khác nhau. Sai phiếu, mã SKU thay mã Thùng,
+   mã trùng và phiên bản cũ bị từ chối. Không có nút quét tất cả hoặc tự lấy số dự kiến
+   làm lượng thực nhận; số Đạt/Cách ly trong form mới chỉ đọc từ kết quả quét server.
+4. Chỉ khi đủ mã và lý do cách ly hợp lệ mới kiểm nhận. Kiểm nhận chưa tăng tồn.
+   **Xác nhận nhập kho & tự xếp vị trí** mới tạo bút toán, gán từng Thùng vào số dư/vị trí.
+5. Mỗi SKU trong một kho có đúng một ô riêng; SKU khác không dùng chung. Nhập thêm
+   cùng SKU trở về ô đó, kể cả ô đã hết hàng. Không tự chia hoặc dời ô khi đầy; báo
+   thiếu chỗ và rollback toàn bộ lần nhập, không ghi nhận một phần.
+6. Cấp 5 (Thùng rất to) tầng 1–2/500 Thùng; cấp 4 (to) tầng 3–4/600; cấp 3 (vừa)
+   tầng 5–6/700; cấp 2 (nhỏ) tầng 7–8/800; cấp 1 (rất nhỏ) tầng 9–10/900.
+   Admin phân cấp theo quy cách; không suy diễn kích thước vật lý khi chưa có dữ liệu.
+7. Kho duyệt xuất để giữ đúng các Thùng đạt, đúng SKU/số dư. Quét từng mã đã được giữ
+   mới **Xác nhận soạn xong**. Thùng cách ly hoặc đã cấp cho phiếu khác không được dùng.
+   Hủy phiếu ở bước cho phép giải phóng cả lượng giữ và danh sách mã Thùng.
+8. Đóng kiện tạo **một kiện cho một Thùng**, giữ nguyên mã `TH-…`; số kiện bằng tổng
+   Thùng, không nhập số kiện gom tùy ý cho phiếu mới. Shipper quét chính danh sách
+   Thùng đó trước khi xác nhận nhận hàng. Tồn chỉ giảm một lần sau đủ hai xác nhận
+   kho/shipper; xác nhận giao hàng và đại lý nhận vẫn giữ quy trình hiện hành.
+
+### Dữ liệu cũ — không hợp thức hóa bằng mã giả
+
+- Migration **20261211_11** thêm bảng/cột, không sinh Thùng cho số dư cũ, không sửa
+  mã SKU, không xóa hoặc di chuyển tồn. Tại lúc kiểm tra: `cartons=0`, `sku_locations=0`
+  trên database đang dùng; dữ liệu quét trong kiểm thử nằm ở database/schema test riêng.
+- Phiếu đã tồn tại giữ `carton_tracking=false`, hiển thị nhãn phiếu cũ. Phiếu mới do
+  ORM/API tạo luôn bật quản lý Thùng; client không có tham số để tắt quy tắc này.
+- **Tồn ghi sổ cũ vẫn còn**, nhưng tồn đại lý được phép chọn cho phiếu xuất mới chỉ
+  tính lượng có mã Thùng riêng và còn khả dụng. Không đồng nghĩa xóa tồn hoặc ghi xuất.
+  Cần một đợt đối chiếu vật lý/định danh được phê duyệt riêng nếu muốn chuyển tồn cũ;
+  lần này không tự triển khai hoặc chạy chuyển đổi đó.
+- SKU cũ đang nằm nhiều vị trí/sai tầng/trộn SKU sẽ báo cần đối chiếu, không tự di chuyển.
+  Phiếu bàn giao legacy dùng số dư đã trộn mã Thùng mới sẽ bị chặn để tránh ghi xuất
+  các danh tính chưa xác định. Lịch sử phiếu hoàn tất không bị sửa lại.
+
+### Cấu trúc và ERD
+
+- `inventory/carton_models.py`: `Carton` và `SkuLocation` (SQLAlchemy, PostgreSQL).
+- `inventory/carton_service.py`: cấp mã, tiến độ, phân trang, quét/kiểm tra/cấp phát,
+  giải phóng và ghi xuất định danh trong giao dịch có sẵn; không tự commit riêng.
+- `inbound/sku_putaway.py`: chọn/kiểm tra vị trí riêng, cấp/tầng và sức chứa; khóa kho
+  để hai phiếu cùng SKU nhập đồng thời không tạo hai vị trí. UNIQUE bảo vệ mỗi SKU/kho
+  và mỗi vị trí; không chỉ dựa vào state frontend.
+- `inbound` / `outbound` giữ route guard, phạm vi bản ghi, version, CSRF,
+  Idempotency-Key và audit. Thêm `GET /{id}/cartons`, `GET /{id}/detail`,
+  `POST /{id}/scan-carton` dưới hai nhóm `/api/v1/inbound-requests` và
+  `/api/v1/outbound-requests`. Danh sách mã phân trang SQL tối đa 100 dòng/lần.
+- `CartonPanel.vue` + `carton-api.ts`: UI dùng chung nhập/xuất, camera dùng lại
+  `QrCamera.vue`, in tem dùng lại `PackageQrLabels.vue`. Camera dừng khi đóng khung,
+  đổi phiếu/version hoặc mất mạng; không tự bật. Retry mất phản hồi giữ cùng lệnh;
+  bộ đếm chỉ lấy kết quả server. Bản đồ hiện SKU được giữ vị trí kể cả ô đã hết hàng.
+
+```mermaid
+erDiagram
+    skus ||--o{ cartons : identifies_type
+    inbound_lines ||--o{ cartons : supplies
+    outbound_lines |o--o{ cartons : allocated_to
+    inventory_balances |o--o{ cartons : records_stock
+    storage_locations |o--o{ cartons : located_at
+    warehouses ||--o{ sku_locations : contains
+    skus ||--o{ sku_locations : dedicated_home
+    storage_locations ||--o| sku_locations : exclusive_location
+```
+
+Quan hệ trên có cột nullable trước khi xếp/cấp phát; mã Thùng vẫn được giữ sau xuất.
+ERD vật lý đầy đủ và từ điển mục 11 sinh lại từ PostgreSQL: **33 bảng, 184 cột, 57 FK**.
+OpenAPI/metadata/DOT/SVG đã cập nhật; Alembic check không phát hiện lệch model/schema.
+
+### Kiểm tra và giới hạn
+
+- **9 kiểm thử PostgreSQL**: luồng 100 mã nhập/100 mã xuất/100 mã shipper và ghi xuất
+  đúng một lần; chặn thiếu/trùng/sai, phân trang, CSRF/quyền, cách ly, hủy phiếu,
+  một vị trí/SKU, vượt sức chứa và tranh chấp đồng thời.
+- Hồi quy SQLite: **31 đạt, 1 bỏ qua** ở access/rack/role/Android; **37 đạt, 3 bỏ qua**
+  ở cấp mã/cung ứng/putaway legacy/cấp hàng. Fixture putaway legacy đánh dấu rõ phiếu
+  trước quy trình mã Thùng. Không tuyên bố đã chạy toàn bộ suite cũ.
+- Frontend build/type-check và **58 unit tests** đạt. **12 E2E** QR Thùng, QR shipper,
+  bản đồ/realtime đạt; camera giả lập cung cấp ảnh QR thật cho bộ giải mã trên trình duyệt,
+  API/database test cô lập. Có kiểm thử mất mạng và retry cùng Idempotency-Key.
+- Đã xem ảnh [tem nhà cung cấp](docs/screenshots/cartons/supplier-labels.png),
+  [kiểm nhận kho](docs/screenshots/cartons/warehouse-inbound.png),
+  [soạn xuất mobile](docs/screenshots/cartons/warehouse-outbound-mobile.png).
+  Chưa thử camera điện thoại/máy quét/máy in vật lý. Chưa build lại APK; API shipper
+  không đổi, danh sách kiện nay là mã từng Thùng. Web camera cần HTTPS hoặc localhost.
+- Các quy trình kiểm nhận thiếu hàng phải xử lý sai lệch trước khi chốt phiếu mới;
+  không cho chốt nhập một phần hoặc xác nhận hàng chưa quét. Chưa bổ sung màn đối chiếu
+  để chuyển tồn legacy thành mã Thùng, vì không được giả định đã kiểm đếm vật lý.
+- Skill Spreadsheets dùng đọc UC M03.04/M03.05/M06.02/M06.03/M08.03 trong Agents;
+  giữ các bất biến ghi sổ và ưu tiên yêu cầu mới của người dùng về từng Thùng/vị trí.
+  Không sửa workbook. Giới hạn ESLint thiếu `eslint.config.*` của repo vẫn như trước.
+
+## 42. Thiết kế lại bản đồ tồn kho 2D (11/12/2026)
+
+Theo yêu cầu mới, đây là **bố cục minh họa cho sản phẩm demo**, chưa phải bản vẽ kho
+đo đạc. Chỉ thay cách trình bày và điều hướng; không tạo tồn mẫu, không đổi PostgreSQL,
+API, quyền, sức chứa, cấp sản phẩm hoặc quy trình nhập/xuất.
+
+### Giao diện và cách dùng
+
+- **Tồn kho → Bản đồ 800 vị trí**: sơ đồ sáng, kệ đơn H01–H08, mỗi tầng có 80 vị trí.
+  Khoảng cách/lối đi giữa các cặp dãy chỉ để đọc sơ đồ; không phải vị trí hay diện tích
+  được thêm vào database. Giữ đủ 8 hàng × 10 tầng × 10 cột.
+- Chọn tầng 01–10; mỗi tầng có số vị trí ghi nhận hàng và thanh tỷ lệ vị trí có hàng.
+  Đây là tỷ lệ vị trí, không phải phần trăm tổng sức chứa hàng hóa của tầng.
+- Ô kệ hiển thị cột, biểu tượng trạng thái, số Thùng ghi sổ và thanh mức chứa. Trống,
+  có hàng, có hàng đã giữ, có hàng không khả dụng và chưa khai báo được phân biệt;
+  ô chưa khai báo không được coi là vị trí trống đã tồn tại.
+- Chọn ô mở địa chỉ Hàng/Tầng/Cột, trạng thái, mức chứa và từng dòng SKU: tồn ghi sổ,
+  khả dụng, đã giữ, không khả dụng. Nút **Xem mặt đứng dãy này** / **Xem trên mặt bằng**
+  giữ đúng tọa độ đang chọn. Bấm tên dãy H01–H08 mở mặt đứng đúng dãy.
+- Mặt đứng hiển thị 100 ô theo 10 tầng (trên cao đến dưới thấp). Tìm mã vị trí/SKU/
+  chủ hàng trên toàn kho, nhảy đến kết quả; lọc theo trạng thái như trước.
+- Sức chứa hiển thị theo quy tắc người dùng: cấp 5 tầng 1–2/500 Thùng; cấp 4 tầng
+  3–4/600; cấp 3 tầng 5–6/700; cấp 2 tầng 7–8/800; cấp 1 tầng 9–10/900. Phần trăm
+  dùng **tồn ghi sổ**, không dùng tồn khả dụng. Vượt 100% vẫn hiện số và cảnh báo,
+  thanh vẽ giới hạn 100%, không tự sửa dữ liệu. Dòng cũ khác đơn vị Thùng không cộng
+  lẫn hoặc tự quy đổi; giữ số gốc trong chi tiết.
+- SSE cập nhật dữ liệu theo API hiện có; khi tải thất bại vẫn đánh dấu dữ liệu cũ.
+  Khởi tạo vị trí vẫn phải xác nhận riêng, không tự chạy khi mở bản đồ.
+- Mobile cuộn ngang phần chọn tầng và vùng bản đồ độc lập, không làm tràn toàn trang;
+  bảng chi tiết xuống dưới. Có focus bàn phím và không phụ thuộc riêng vào màu sắc.
+
+### Cấu trúc code và kiểm tra
+
+- `RackMap.vue`: bố cục, lọc/tìm, chọn tọa độ, mặt đứng và chi tiết.
+- `RackFloorPlan.vue`: component mặt bằng kệ/lối đi, phát sự kiện chọn ô/chọn dãy.
+- `rack-map.ts`: hàm trình bày cấp/sức chứa và tổng Thùng, không có lệnh ghi tồn.
+- Type-check/build thành công; **58 unit tests** đạt. **8 E2E** gồm bộ bản đồ và hồi
+  quy khởi tạo 800 vị trí: trạng thái, tìm kiếm, bàn phím, chuyển mặt bằng/mặt đứng,
+  cảnh báo sức chứa, lỗi API và cập nhật tồn qua sự kiện thực trên database kiểm thử.
+- Xem ảnh [mặt bằng desktop](docs/screenshots/rack-map/floor-1440.png),
+  [mặt đứng](docs/screenshots/rack-map/elevation-redesign.png),
+  [mobile](docs/screenshots/rack-map/floor-390.png). Đã kiểm tra 1440/1024/390/360px.
+  Ảnh có dữ liệu fixture phục vụ kiểm thử giao diện, không phải hàng tồn thực tế.
+- ESLint chưa chạy được do repo thiếu `eslint.config.*` cho ESLint 9; không báo lint
+  đạt và không thay cấu hình lint ngoài phạm vi. Không có migration/backend thay đổi.
+- Skill Spreadsheets dùng để đối chiếu UC M02.03, M04.01/UI03 về địa chỉ vị trí và
+  phân tách tồn; chỉ đọc workbook Agents, không sửa đặc tả.
+
+## 41. Khởi động website bằng một lệnh (11/12/2026)
+
+Tại thư mục gốc `E:\Code\Class`, chạy `.\start.cmd`. Nếu terminal đang ở `distriflow`,
+chạy `..\start.cmd`. Không cần mở ba terminal hay build lại khi chỉ muốn chạy website.
+
+- `start.cmd` gọi `distriflow/start.ps1` bằng PowerShell với ExecutionPolicy Bypass chỉ
+  cho tiến trình hiện tại, không đổi chính sách hệ thống.
+- Launcher tự mở Docker Desktop nếu daemon chưa sẵn sàng, chờ tối đa 120 giây; dùng
+  đúng `infra/.env` và `infra/compose.yaml`, chỉ bật service `db` với volume hiện có.
+- Backend mới chạy migration Alembic hiện có rồi Uvicorn tại localhost:8000; frontend
+  chạy Vite strictPort tại localhost:5173. Cả hai chạy nền, không mở cửa sổ terminal mới.
+- Chỉ mở trình duyệt sau khi API và frontend trả HTTP 200. Dịch vụ đang chạy khỏe được
+  dùng lại. Cổng bị chương trình khác chiếm sẽ báo lỗi, không kill hoặc thay cổng.
+- Có khóa chống chạy hai launcher đồng thời. Timeout/lỗi không dừng các dịch vụ đã chạy;
+  chạy lại tiếp tục kiểm tra. Log riêng trong `.runtime/launcher/` (được gitignore).
+- Giữ cấu hình, tài khoản và dữ liệu nghiệp vụ; không seed hoặc import mật khẩu, không
+  xóa volume, không tự cài/nâng dependency. Docker/Python/Node và dependencies/config
+  phải có sẵn. Docker/WSL yêu cầu thao tác lần đầu thì người dùng hoàn tất rồi chạy lại.
+- `backend/start.ps1` nhận đường dẫn Python do launcher phát hiện, vẫn dùng được riêng.
+  Tùy chọn `-NoBrowser` phục vụ kiểm tra mà không mở trình duyệt.
+
+Đã kiểm tra parser PowerShell, chạy khởi động thực tế database → backend → frontend,
+và chạy lại đạt `Ready` với hai thông báo dùng lại dịch vụ. Nhánh tự bật Docker Desktop
+chưa thử từ trạng thái Docker Desktop đóng hoàn toàn; database container đang tắt đã
+được bật và chờ healthy thành công. Hướng dẫn ngắn ở đầu `distriflow/README.md`.
+Không thay API/schema hoặc mã frontend, nên không cần build lại hay migration mới.
+
+## 40. Tự cấp mã sản phẩm thống nhất nhập – xuất
+
+### Quy tắc và cách sử dụng
+
+- Admin vào **Tài khoản & đối tác → Nhà cung cấp → Quan hệ cung ứng theo SKU**. Chọn nhà cung cấp, nhập tên/quy cách sản phẩm, chọn cấp lưu kho; đơn vị cố định **Thùng**. Để trống Mã SKU để hệ thống cấp mã khi lưu thành công.
+- Mã nội bộ có dạng `SP-` + 12 ký tự hexadecimal viết hoa, ví dụ minh họa `SP-A91F03D728BC`. Không suy ra mã từ tên, nhà cung cấp, cấp hàng hoặc vị trí kệ; mã không đổi theo các thông tin đó. Đây không phải mã GS1/EAN của nhà sản xuất.
+- Cùng một mặt hàng đã có trong danh mục thì chọn lại mã đó, không cấp thêm mã theo từng nhà cung cấp hoặc từng phiếu. Chọn mã đã có sẽ điền tên và cấp lưu kho để đối chiếu. Vẫn giữ khả năng nhập mã nghiệp vụ theo yêu cầu trước đây.
+- Khi tự cấp, tên trùng trong kho (bỏ khác biệt hoa/thường và khoảng trắng) bị chặn, yêu cầu chọn SKU đã có; sản phẩm khác quy cách phải ghi rõ quy cách trong tên. Không tự gộp dữ liệu hoặc kết luận hai sản phẩm cũ là một chỉ theo tên.
+- Supplier chỉ chọn mã đã được admin cấp quan hệ cung ứng. Mã trên phiếu nhập, tồn khả dụng của đại lý và phiếu xuất đều được lấy từ cùng bản ghi SKU bằng `sku_id`; không tạo mã mới khi lập chứng từ.
+- **Dữ liệu cũ được giữ nguyên**: kiểm tra PostgreSQL đang dùng có 8 sản phẩm, không có mã trống, không có nhóm mã trùng. Không đổi mã, không seed, không thay số lượng tồn hay lịch sử.
+
+### Cấu trúc và kiểm soát
+
+- `backend/app/modules/catalog/product_codes.py`: bộ sinh mã riêng. `schemas.py` cho phép thiếu/null `sku_code` để tự cấp, chuỗi trắng vẫn không hợp lệ. `service.py` cấp mã và tạo SKU + quan hệ cung ứng trong cùng giao dịch; trả `sku_code` thực tế để UI hiển thị.
+- Chỉ `catalog.manage` được cấp mã; giữ CSRF, Idempotency-Key và audit hiện có. Retry cùng lệnh trả lại cùng SKU; khóa bản ghi kho tuần tự hóa khai báo tự động theo kho. PostgreSQL `UNIQUE(skus.code)` là lớp bảo vệ cuối cùng khi có cạnh tranh; xung đột mã không được liên kết nhầm sang sản phẩm khác.
+- `frontend/src/features/accounts/SupplyRelations.vue`: mã không bắt buộc, chọn SKU có sẵn điền thông tin, hiển thị mã sau khi server lưu. Không tự tạo mã ở trình duyệt.
+- Không thêm bảng hay migration; ERD hiện có không thay đổi. Đã cập nhật hợp đồng `distriflow/contracts/openapi.json`. Quan hệ dữ liệu giữ nguyên: `organizations → supply_relationships → skus ← inbound_lines / outbound_lines`; nhà cung cấp và đại lý không tự sở hữu SKU mới của kho.
+- Đã dùng skill Spreadsheets đọc UC M02.02/UI12 trong đặc tả Agents để đối chiếu định danh hàng, chống trùng và bảo toàn chứng từ; các yêu cầu mới của người dùng về kho-admin/chủ kho và đơn vị Thùng được ưu tiên. Không sửa workbook.
+
+### Kiểm tra
+
+- Build/type-check frontend thành công; 56 unit tests đạt.
+- 41 kiểm thử PostgreSQL cho cấp mã, quan hệ cung ứng, nhập/xuất và cấp lưu kho đạt; sau khi rút gọn định dạng mã đã chạy lại nhóm cấp mã.
+- 2 E2E qua Edge + API/database kiểm thử cô lập: tự cấp SKU, reload vẫn giữ mã, supplier chọn đúng SKU và gửi phiếu đến admin; hồi quy nhập mã thủ công/khóa đơn vị Thùng. Kiểm tra không tràn trang ở 360px.
+- Không phát hành lại APK; tính năng danh mục dùng backend chung, không thay luồng quét mã kiện của shipper.

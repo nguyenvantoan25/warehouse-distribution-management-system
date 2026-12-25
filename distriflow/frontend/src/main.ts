@@ -17,5 +17,6 @@ import './auth.css'
 import './operations.css'
 import './portal-theme.css'
 import './module-pages.css'
+import './surface-theme.css'
 
 createApp(App).use(createPinia()).use(router).mount('#app')

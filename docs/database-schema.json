@@ -1,8 +1,8 @@
 {
-  "observedAt": "2026-11-28T08:34:36.307814+00:00",
+  "observedAt": "2026-12-13T16:34:49.377416+00:00",
   "database": "postgresql",
   "schema": "public",
-  "revision": "20261128_06",
+  "revision": "20261213_16",
   "tables": [
     {
       "name": "access_sessions",
@@ -30,6 +30,12 @@
           "type": "TIMESTAMP",
           "nullable": false,
           "serverDefault": null
+        },
+        {
+          "name": "purpose",
+          "type": "VARCHAR(30)",
+          "nullable": false,
+          "serverDefault": "'web'::character varying"
         }
       ],
       "primaryKey": {
@@ -55,7 +61,13 @@
         }
       ],
       "uniqueConstraints": [],
-      "checkConstraints": [],
+      "checkConstraints": [
+        {
+          "name": "ck_session_purpose",
+          "sqltext": "purpose::text = ANY (ARRAY['web'::character varying, 'inbound-scanner'::character varying]::text[])",
+          "comment": null
+        }
+      ],
       "indexes": [
         {
           "name": "ix_access_sessions_user_id",
@@ -227,6 +239,330 @@
       "uniqueConstraints": [],
       "checkConstraints": [],
       "indexes": []
+    },
+    {
+      "name": "cartons",
+      "columns": [
+        {
+          "name": "id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "code",
+          "type": "VARCHAR(80)",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "sku_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "warehouse_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "inbound_line_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "location_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "balance_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "outbound_line_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "state",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "inbound_scanned_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "inbound_scanned_by",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "outbound_scanned_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "outbound_scanned_by",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "slot_id",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        }
+      ],
+      "primaryKey": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "cartons_pkey",
+        "comment": null
+      },
+      "foreignKeys": [
+        {
+          "name": "cartons_balance_id_fkey",
+          "constrained_columns": [
+            "balance_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "inventory_balances",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_inbound_line_id_fkey",
+          "constrained_columns": [
+            "inbound_line_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "inbound_lines",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_inbound_scanned_by_fkey",
+          "constrained_columns": [
+            "inbound_scanned_by"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_location_id_fkey",
+          "constrained_columns": [
+            "location_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "storage_locations",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_outbound_line_id_fkey",
+          "constrained_columns": [
+            "outbound_line_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "outbound_lines",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_outbound_scanned_by_fkey",
+          "constrained_columns": [
+            "outbound_scanned_by"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_sku_id_fkey",
+          "constrained_columns": [
+            "sku_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "skus",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "cartons_warehouse_id_fkey",
+          "constrained_columns": [
+            "warehouse_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "warehouses",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "fk_carton_slot",
+          "constrained_columns": [
+            "slot_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "storage_locations",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "column_names": [
+            "code"
+          ],
+          "name": "cartons_code_key",
+          "comment": null
+        },
+        {
+          "column_names": [
+            "slot_id"
+          ],
+          "name": "uq_carton_slot",
+          "comment": null
+        }
+      ],
+      "checkConstraints": [
+        {
+          "name": "ck_carton_active_slot",
+          "sqltext": "slot_id IS NULL OR location_id IS NOT NULL AND location_id::text = slot_id::text AND (state::text = ANY (ARRAY['stocked'::character varying, 'reserved'::character varying, 'quarantined'::character varying]::text[]))",
+          "comment": null
+        },
+        {
+          "name": "ck_carton_state",
+          "sqltext": "state::text = ANY (ARRAY['expected'::character varying, 'received'::character varying, 'quarantined'::character varying, 'stocked'::character varying, 'reserved'::character varying, 'issued'::character varying]::text[])",
+          "comment": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "cartons_code_key",
+          "unique": true,
+          "column_names": [
+            "code"
+          ],
+          "duplicates_constraint": "cartons_code_key",
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "ix_cartons_balance_id",
+          "unique": false,
+          "column_names": [
+            "balance_id"
+          ],
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "ix_cartons_inbound_line_id",
+          "unique": false,
+          "column_names": [
+            "inbound_line_id"
+          ],
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "ix_cartons_outbound_line_id",
+          "unique": false,
+          "column_names": [
+            "outbound_line_id"
+          ],
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "ix_cartons_sku_id",
+          "unique": false,
+          "column_names": [
+            "sku_id"
+          ],
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "ix_cartons_warehouse_id",
+          "unique": false,
+          "column_names": [
+            "warehouse_id"
+          ],
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_carton_slot",
+          "unique": true,
+          "column_names": [
+            "slot_id"
+          ],
+          "duplicates_constraint": "uq_carton_slot",
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
     },
     {
       "name": "command_receipts",
@@ -817,6 +1153,12 @@
           "type": "TIMESTAMP",
           "nullable": false,
           "serverDefault": null
+        },
+        {
+          "name": "carton_tracking",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "serverDefault": "false"
         }
       ],
       "primaryKey": {
@@ -1172,6 +1514,68 @@
       ]
     },
     {
+      "name": "notification_reads",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "event_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "read_at",
+          "type": "TIMESTAMP",
+          "nullable": false,
+          "serverDefault": null
+        }
+      ],
+      "primaryKey": {
+        "constrained_columns": [
+          "user_id",
+          "event_id"
+        ],
+        "name": "notification_reads_pkey",
+        "comment": null
+      },
+      "foreignKeys": [
+        {
+          "name": "notification_reads_event_id_fkey",
+          "constrained_columns": [
+            "event_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "audit_logs",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "notification_reads_user_id_fkey",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        }
+      ],
+      "uniqueConstraints": [],
+      "checkConstraints": [],
+      "indexes": []
+    },
+    {
       "name": "organizations",
       "columns": [
         {
@@ -1248,12 +1652,6 @@
           "name": "state",
           "type": "VARCHAR",
           "nullable": false,
-          "serverDefault": null
-        },
-        {
-          "name": "storage_grade",
-          "type": "INTEGER",
-          "nullable": true,
           "serverDefault": null
         }
       ],
@@ -1443,6 +1841,48 @@
           "type": "TIMESTAMP",
           "nullable": false,
           "serverDefault": null
+        },
+        {
+          "name": "destination_arrived_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "destination_arrived_by",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "delivered_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "delivered_by",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "received_at",
+          "type": "TIMESTAMP",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "received_by",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
+        },
+        {
+          "name": "carton_tracking",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "serverDefault": "false"
         }
       ],
       "primaryKey": {
@@ -1453,6 +1893,45 @@
         "comment": null
       },
       "foreignKeys": [
+        {
+          "name": "fk_outbound_delivered_by",
+          "constrained_columns": [
+            "delivered_by"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "fk_outbound_destination_arrived_by",
+          "constrained_columns": [
+            "destination_arrived_by"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "fk_outbound_received_by",
+          "constrained_columns": [
+            "received_by"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
         {
           "name": "outbound_requests_owner_id_fkey",
           "constrained_columns": [
@@ -1489,7 +1968,33 @@
           "comment": null
         }
       ],
-      "checkConstraints": [],
+      "checkConstraints": [
+        {
+          "name": "ck_delivery_arrival_actor",
+          "sqltext": "destination_arrived_at IS NULL) = (destination_arrived_by IS NULL",
+          "comment": null
+        },
+        {
+          "name": "ck_delivery_arrival_first",
+          "sqltext": "delivered_at IS NULL OR destination_arrived_at IS NOT NULL AND delivered_at >= destination_arrived_at",
+          "comment": null
+        },
+        {
+          "name": "ck_delivery_delivered_actor",
+          "sqltext": "delivered_at IS NULL) = (delivered_by IS NULL",
+          "comment": null
+        },
+        {
+          "name": "ck_delivery_received_actor",
+          "sqltext": "received_at IS NULL) = (received_by IS NULL",
+          "comment": null
+        },
+        {
+          "name": "ck_delivery_received_last",
+          "sqltext": "received_at IS NULL OR delivered_at IS NOT NULL AND received_at >= delivered_at",
+          "comment": null
+        }
+      ],
       "indexes": [
         {
           "name": "ix_outbound_requests_owner_id",
@@ -2016,6 +2521,128 @@
       ]
     },
     {
+      "name": "sku_locations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "warehouse_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "sku_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "location_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        }
+      ],
+      "primaryKey": {
+        "constrained_columns": [
+          "id"
+        ],
+        "name": "sku_locations_pkey",
+        "comment": null
+      },
+      "foreignKeys": [
+        {
+          "name": "sku_locations_location_id_fkey",
+          "constrained_columns": [
+            "location_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "storage_locations",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "sku_locations_sku_id_fkey",
+          "constrained_columns": [
+            "sku_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "skus",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        },
+        {
+          "name": "sku_locations_warehouse_id_fkey",
+          "constrained_columns": [
+            "warehouse_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "warehouses",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {},
+          "comment": null
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "column_names": [
+            "location_id"
+          ],
+          "name": "sku_locations_location_id_key",
+          "comment": null
+        },
+        {
+          "column_names": [
+            "warehouse_id",
+            "sku_id"
+          ],
+          "name": "uq_sku_home",
+          "comment": null
+        }
+      ],
+      "checkConstraints": [],
+      "indexes": [
+        {
+          "name": "sku_locations_location_id_key",
+          "unique": true,
+          "column_names": [
+            "location_id"
+          ],
+          "duplicates_constraint": "sku_locations_location_id_key",
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        },
+        {
+          "name": "uq_sku_home",
+          "unique": true,
+          "column_names": [
+            "warehouse_id",
+            "sku_id"
+          ],
+          "duplicates_constraint": "uq_sku_home",
+          "include_columns": [],
+          "dialect_options": {
+            "postgresql_include": []
+          }
+        }
+      ]
+    },
+    {
       "name": "skus",
       "columns": [
         {
@@ -2046,6 +2673,12 @@
           "name": "owner_id",
           "type": "VARCHAR",
           "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "storage_grade",
+          "type": "INTEGER",
+          "nullable": true,
           "serverDefault": null
         }
       ],
@@ -2214,12 +2847,6 @@
           "type": "VARCHAR",
           "nullable": false,
           "serverDefault": null
-        },
-        {
-          "name": "owner_id",
-          "type": "VARCHAR",
-          "nullable": true,
-          "serverDefault": null
         }
       ],
       "primaryKey": {
@@ -2345,6 +2972,24 @@
           "type": "INTEGER",
           "nullable": true,
           "serverDefault": null
+        },
+        {
+          "name": "layout_version",
+          "type": "INTEGER",
+          "nullable": false,
+          "serverDefault": "1"
+        },
+        {
+          "name": "is_blocked",
+          "type": "BOOLEAN",
+          "nullable": false,
+          "serverDefault": "false"
+        },
+        {
+          "name": "version",
+          "type": "INTEGER",
+          "nullable": false,
+          "serverDefault": "1"
         }
       ],
       "primaryKey": {
@@ -2381,6 +3026,7 @@
         {
           "column_names": [
             "warehouse_id",
+            "layout_version",
             "rack_row",
             "rack_level",
             "rack_bay",
@@ -2392,8 +3038,13 @@
       ],
       "checkConstraints": [
         {
+          "name": "ck_storage_layout_version",
+          "sqltext": "layout_version = ANY (ARRAY[1, 2])",
+          "comment": null
+        },
+        {
           "name": "ck_storage_rack_coordinate",
-          "sqltext": "rack_row IS NULL AND rack_level IS NULL AND rack_bay IS NULL AND rack_depth IS NULL OR rack_row IS NOT NULL AND rack_level IS NOT NULL AND rack_bay IS NOT NULL AND rack_depth IS NOT NULL AND rack_row >= 1 AND rack_row <= 8 AND rack_level >= 1 AND rack_level <= 10 AND rack_bay >= 1 AND rack_bay <= 10 AND rack_depth = 1",
+          "sqltext": "rack_row IS NULL AND rack_level IS NULL AND rack_bay IS NULL AND rack_depth IS NULL OR rack_row IS NOT NULL AND rack_level IS NOT NULL AND rack_bay IS NOT NULL AND rack_depth IS NOT NULL AND rack_depth = 1 AND (layout_version = 1 AND rack_row >= 1 AND rack_row <= 8 AND rack_level >= 1 AND rack_level <= 10 AND rack_bay >= 1 AND rack_bay <= 10 OR layout_version = 2 AND rack_row >= 1 AND rack_row <= 20 AND rack_level >= 1 AND rack_level <= 5 AND rack_bay >= 1 AND rack_bay <= 100)",
           "comment": null
         }
       ],
@@ -2416,6 +3067,7 @@
           "unique": true,
           "column_names": [
             "warehouse_id",
+            "layout_version",
             "rack_row",
             "rack_level",
             "rack_bay",
@@ -2535,6 +3187,62 @@
       ]
     },
     {
+      "name": "user_avatars",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "VARCHAR",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "png",
+          "type": "BYTEA",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "digest",
+          "type": "VARCHAR(64)",
+          "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP",
+          "nullable": false,
+          "serverDefault": null
+        }
+      ],
+      "primaryKey": {
+        "constrained_columns": [
+          "user_id"
+        ],
+        "name": "user_avatars_pkey",
+        "comment": null
+      },
+      "foreignKeys": [
+        {
+          "name": "user_avatars_user_id_fkey",
+          "constrained_columns": [
+            "user_id"
+          ],
+          "referred_schema": "public",
+          "referred_table": "users",
+          "referred_columns": [
+            "id"
+          ],
+          "options": {
+            "ondelete": "CASCADE"
+          },
+          "comment": null
+        }
+      ],
+      "uniqueConstraints": [],
+      "checkConstraints": [],
+      "indexes": []
+    },
+    {
       "name": "users",
       "columns": [
         {
@@ -2562,12 +3270,6 @@
           "serverDefault": null
         },
         {
-          "name": "warehouse_scope",
-          "type": "VARCHAR",
-          "nullable": false,
-          "serverDefault": null
-        },
-        {
           "name": "active",
           "type": "BOOLEAN",
           "nullable": false,
@@ -2590,6 +3292,12 @@
           "type": "INTEGER",
           "nullable": false,
           "serverDefault": "1"
+        },
+        {
+          "name": "password_ciphertext",
+          "type": "VARCHAR",
+          "nullable": true,
+          "serverDefault": null
         }
       ],
       "primaryKey": {
@@ -2638,6 +3346,12 @@
           "name": "name",
           "type": "VARCHAR",
           "nullable": false,
+          "serverDefault": null
+        },
+        {
+          "name": "owner_id",
+          "type": "VARCHAR",
+          "nullable": true,
           "serverDefault": null
         }
       ],

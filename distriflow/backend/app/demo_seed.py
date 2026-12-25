@@ -36,7 +36,6 @@ def main():
     with SessionLocal() as db:
         for username, role, user_id in [
             ("admin", "WAREHOUSE_ADMIN", "warehouse-admin-demo"),
-            ("dispatch", "DISPATCH_MANAGER", "dispatch-demo"),
             ("shipper", "SHIPPER", "shipper-demo"),
             ("supplier", "SUPPLIER", "supplier-demo"),
             ("retailer", "RETAILER_OWNER", "retailer-demo"),
@@ -49,7 +48,6 @@ def main():
                         username=username,
                         password_hash=password_hash(password),
                         role=role,
-                        warehouse_scope="Kho Trung tâm Quận 7",
                     )
                 )
                 credentials.append(
@@ -146,7 +144,7 @@ def main():
             )
         if (
             task
-            and task.status != "handed_over"
+            and task.status in {"ready_for_handover", "pending_confirmations"}
             and balance.reserved >= 30
             and not db.scalar(
                 select(models.StockReservation).where(

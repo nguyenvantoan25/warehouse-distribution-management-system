@@ -1,0 +1,102 @@
+import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+test('admin creates and edits partners in popups and opens account facts and protected password', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.goto('/login')
+  await page.getByLabel('Tên đăng nhập', { exact: true }).fill('e2e-admin')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('e2e-only-password-29')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login$/)
+  const screenshots = resolve(process.cwd(), '../../docs/screenshots/account-dialogs')
+  mkdirSync(screenshots, { recursive: true })
+  for (const group of [
+    { key: 'shipper', label: 'shipper', role: 'SHIPPER' },
+    { key: 'supplier', label: 'nhà cung cấp', role: 'SUPPLIER' },
+    { key: 'retailer', label: 'đại lý', role: 'RETAILER_OWNER' },
+  ]) {
+    await page.goto(`/admin/accounts?group=${group.key}`)
+    await expect(page.locator('.directory-list')).toBeVisible()
+    await expect(page.getByLabel('Tên', { exact: true })).toHaveCount(0)
+    const add = page.getByRole('button', { name: `Thêm ${group.label}`, exact: true })
+    await expect(add.locator('svg')).toHaveCount(1)
+    await add.click()
+    let editor = page.getByRole('dialog', { name: `Thêm ${group.label}`, exact: true })
+    await expect(editor).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await expect(add).toBeFocused()
+    await add.click()
+    const username = `modal-${group.key}-${randomUUID().slice(0, 6)}`
+    const name = `Tài khoản kiểm thử ${group.key}`
+    const password = 'e2e-dialog-only-password-29'
+    await editor.getByLabel('Tên', { exact: true }).fill(name)
+    await editor.getByLabel('Tài khoản', { exact: true }).fill(username)
+    await editor.getByLabel('Mật khẩu', { exact: true }).fill(password)
+    if (group.key === 'supplier') await editor.getByLabel('Loại hàng cung cấp', { exact: true }).fill('Đồ uống')
+    await editor.getByRole('button', { name: 'Lưu tài khoản', exact: true }).click()
+    await expect(editor).toHaveCount(0)
+    const view = page.getByRole('button', { name: `Xem tài khoản ${username}`, exact: true })
+    await view.click()
+    const details = page.getByRole('dialog', { name: 'Thông tin tài khoản', exact: true })
+    await expect(details).toContainText(name)
+    await expect(details).toContainText(group.role)
+    await expect(details).toContainText('Thời gian tạo')
+    await expect(details).not.toContainText('Chưa ghi nhận')
+    if (group.key === 'shipper') {
+      await page.screenshot({ path: resolve(screenshots, 'detail-desktop.png'), fullPage: true })
+      await page.setViewportSize({ width: 390, height: 844 })
+      expect(await details.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await page.screenshot({ path: resolve(screenshots, 'detail-mobile.png'), fullPage: true })
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await details.getByRole('button', { name: 'Xem mật khẩu hiện tại', exact: true }).click()
+      const reauth = page.getByRole('dialog', { name: 'Xác thực để xem mật khẩu', exact: true })
+      await reauth.getByLabel('Mật khẩu quản trị viên', { exact: true }).fill('e2e-only-password-29')
+      await reauth.getByRole('button', { name: 'Xác thực và xem', exact: true }).click()
+      await expect(details.getByLabel('Mật khẩu hiện tại', { exact: true })).toHaveValue(password)
+      await details.getByRole('button', { name: 'Ẩn mật khẩu', exact: true }).click()
+      await expect(details.getByLabel('Mật khẩu hiện tại', { exact: true })).toHaveCount(0)
+    }
+    await details.getByRole('button', { name: 'Sửa thông tin', exact: true }).click()
+    await expect(details).toHaveCount(0)
+    editor = page.getByRole('dialog', { name: `Sửa ${group.label}`, exact: true })
+    await expect(editor.getByLabel('Tên', { exact: true })).toHaveValue(name)
+    await editor.getByLabel('Tên', { exact: true }).fill(name + ' cập nhật')
+    await editor.getByRole('button', { name: 'Lưu tài khoản', exact: true }).click()
+    await expect(editor).toHaveCount(0)
+    await expect(page.locator('tbody tr').filter({ hasText: username })).toContainText('cập nhật')
+    await view.click()
+    await expect(details).toContainText('Cập nhật gần nhất')
+    await page.keyboard.press('Escape')
+    await expect(details).toHaveCount(0)
+    await expect(page.getByLabel('Tên', { exact: true })).toHaveCount(0)
+  }
+})
+
+test('account popup retains the form on save failure and detail can retry a read failure', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Tên đăng nhập', { exact: true }).fill('e2e-admin')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('e2e-only-password-29')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login$/)
+  await page.goto('/admin/accounts?group=shipper')
+  await page.getByRole('button', { name: 'Thêm shipper', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Thêm shipper', exact: true })
+  await editor.getByLabel('Tên', { exact: true }).fill('Không tạo trùng tài khoản')
+  await editor.getByLabel('Tài khoản', { exact: true }).fill('e2e-shipper')
+  await editor.getByLabel('Mật khẩu', { exact: true }).fill('e2e-failed-password-29')
+  await editor.getByRole('button', { name: 'Lưu tài khoản', exact: true }).click()
+  await expect(editor.getByRole('alert')).toContainText('Tên tài khoản đã tồn tại')
+  await expect(editor.getByLabel('Tên', { exact: true })).toHaveValue('Không tạo trùng tài khoản')
+  await page.keyboard.press('Escape')
+  await page.route('**/api/v1/directory/e2e-shipper', route => route.fulfill({ status: 500, json: { error: { code: 'TEST', message: 'Lỗi đọc kiểm thử' } } }))
+  await page.getByRole('button', { name: 'Xem tài khoản e2e-shipper', exact: true }).click()
+  const details = page.getByRole('dialog', { name: 'Thông tin tài khoản', exact: true })
+  await expect(details.getByRole('alert')).toContainText('Lỗi đọc kiểm thử')
+  await page.unroute('**/api/v1/directory/e2e-shipper')
+  await details.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await expect(details).toContainText('SHIPPER')
+  await details.getByRole('button', { name: 'Đóng', exact: true }).click()
+})

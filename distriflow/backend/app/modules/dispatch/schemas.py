@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from app.core.schemas import VersionedCommand
+from app.modules.delivery.projections import DeliveryDto
 
 
 class RespondCommand(VersionedCommand):
@@ -11,6 +12,9 @@ class AssignCommand(VersionedCommand):
 
 
 class TaskDto(BaseModel):
+    outboundId: str | None = None
+    destinationName: str | None = None
+    delivery: DeliveryDto | None = None
     receiptId: str | None = None
     id: str
     code: str

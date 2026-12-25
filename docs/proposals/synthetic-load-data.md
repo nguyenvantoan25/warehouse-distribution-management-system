@@ -1,0 +1,8 @@
+# Dữ liệu tổng hợp để kiểm thử toàn hệ thống
+
+- Người dùng yêu cầu nạp nhiều dữ liệu ảo vào PostgreSQL hiện tại. Chỉ thêm, không xóa/đổi mật khẩu/ghi đè tài khoản, SKU hoặc chứng từ cũ. Sao lưu trước khi áp dụng.
+- Công cụ CLI opt-in mới trong setup; dry-run mặc định, yêu cầu --apply --confirm-synthetic và tên bốn tài khoản chính. Không chạy khi startup. Batch cố định, receipt idempotent, transaction toàn batch và khóa kho; lỗi rollback toàn bộ.
+- Tạo 120 SKU có tiền tố TEST, 20 tài khoản cho mỗi nhóm supplier/retailer/shipper, 180 phiếu nhập và 120 phiếu xuất. Tài khoản chính liên kết hiện có không bị đổi; tạo quan hệ cung ứng thêm cho supplier chính và supplier test. Mật khẩu tài khoản mới ngẫu nhiên, không in/log; admin có thể xem bằng cơ chế xác thực lại hiện có.
+- Tồn tổng hợp đi qua cấp mã từng Thùng, mô phỏng từng lần quét, kiểm nhận và auto putaway một Thùng/ô đúng cấp. Không sửa số tồn bằng SQL hoặc tạo dấu quét cho phiếu cũ. Giao nhận mô phỏng đi qua giữ/soạn/đóng, phân công, xác nhận hai phía và giao đại lý. Chỉ ghi xuất một lần ở bàn giao. Mọi chứng từ có mã TEST và audit synthetic; không giả là giao dịch thực tế hoặc xác nhận vật lý của người dùng.
+- Có chờ duyệt, từ chối, 0/N, quét một phần/đủ, chờ xếp, stocked/cách ly; xuất submitted/cancelled/approved/picked/packed; nhiệm vụ chưa gán/đã gán/đến kho/chờ kho/đang giao/đã đến/đã giao/completed. Notification lấy từ audit chuẩn, không fake bộ đếm.
+- Kiểm thử trong DB cô lập: idempotency, rollback/collision, tồn và vị trí, reservation/issue, scope supplier/retailer/shipper; sau đó áp dụng PostgreSQL thật và kiểm đếm/đối chiếu dữ liệu cũ. Không sửa schema hoặc ERD.

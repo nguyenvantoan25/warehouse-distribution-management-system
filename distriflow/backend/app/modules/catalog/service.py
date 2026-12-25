@@ -1,8 +1,10 @@
+from app.core.warehouse import central_warehouse_id
 from fastapi import HTTPException
 from sqlalchemy import select
 import uuid
 from app.modules.inventory.models import Warehouse
 from .models import Organization, PartnerMembership, Sku, SupplyRelationship
+from .product_codes import new_product_code
 
 
 def memberships(db, user):
@@ -18,12 +20,12 @@ def memberships(db, user):
 def warehouse_owner(db, user, create=False):
     record = db.scalar(
         select(Warehouse)
-        .where(Warehouse.name == user.warehouse_scope)
+        .where(Warehouse.id == central_warehouse_id(db))
         .with_for_update()
     )
     if not record:
         raise HTTPException(
-            422, "Cần thiết lập và gán kho trước khi khai báo hàng cung ứng"
+            422, "Chưa có kho tổng khả dụng; cần kiểm tra cấu hình hệ thống"
         )
     if not record.owner_id and create:
         owner = Organization(name=record.name, kind="WAREHOUSE")
@@ -36,7 +38,7 @@ def warehouse_owner(db, user, create=False):
 
 def warehouse_owner_ids(db, user):
     return select(Warehouse.owner_id).where(
-        Warehouse.name == user.warehouse_scope, Warehouse.owner_id.is_not(None)
+        Warehouse.id == central_warehouse_id(db), Warehouse.owner_id.is_not(None)
     )
 
 
@@ -44,7 +46,13 @@ def create_supply_by_code(db, cmd, user):
     supplier = db.get(Organization, cmd.supplier_id)
     if not supplier or not supplier.active or supplier.kind != "SUPPLIER":
         raise HTTPException(422, "Nhà cung cấp không hợp lệ hoặc đã ngừng hoạt động")
-    sku = db.scalar(select(Sku).where(Sku.code == cmd.sku_code))
+    if cmd.sku_code is None and cmd.product_name is None:
+        raise HTTPException(422, "Nhập tên sản phẩm để cấp mã SKU mới")
+    code = cmd.sku_code or new_product_code()
+    sku = db.scalar(select(Sku).where(Sku.code == code))
+    if cmd.sku_code is None and sku is not None:
+        # An unlikely generated-code collision must not link another product.
+        raise HTTPException(409, "Không cấp được mã SKU mới; hãy thử lại")
     if cmd.product_name is not None:
         owner_id = warehouse_owner(db, user, create=True)
         if sku and (
@@ -59,8 +67,16 @@ def create_supply_by_code(db, cmd, user):
         if not sku:
             if cmd.storage_grade is None:
                 raise HTTPException(422, "Chọn cấp lưu kho từ 1 đến 5 cho sản phẩm")
+            if cmd.sku_code is None:
+                normalized_name = " ".join(cmd.product_name.split()).casefold()
+                names = db.scalars(select(Sku.name).where(Sku.owner_id == owner_id))
+                if any(" ".join(name.split()).casefold() == normalized_name for name in names):
+                    raise HTTPException(
+                        409,
+                        "Tên sản phẩm đã có trong kho; chọn mã SKU hiện có. Nếu khác quy cách, hãy ghi rõ trong tên sản phẩm",
+                    )
             sku = Sku(
-                code=cmd.sku_code,
+                code=code,
                 name=cmd.product_name,
                 base_unit="Thùng",
                 owner_id=owner_id,
@@ -106,13 +122,14 @@ def create_supply_by_code(db, cmd, user):
         "supplier_id": relation.supplier_id,
         "owner_id": relation.owner_id,
         "sku_id": relation.sku_id,
+        "sku_code": sku.code,
         "storage_grade": sku.storage_grade,
     }
 
 
 def warehouse(db, user, warehouse_id):
     result = db.get(Warehouse, warehouse_id)
-    if not result or result.name != user.warehouse_scope:
+    if not result or result.id != central_warehouse_id(db):
         raise HTTPException(404, "Kho không thuộc phạm vi được cấp")
     return result
 
@@ -177,12 +194,11 @@ def sku_dto(sku):
 
 
 def create_warehouse(db, user, cmd):
-    if db.scalar(select(Warehouse).where(Warehouse.name == user.warehouse_scope)):
+    if db.scalar(select(Warehouse).where(Warehouse.id == central_warehouse_id(db))):
         raise HTTPException(
-            409, "Tài khoản đã được gán kho; chưa hỗ trợ tạo thêm kho ngoài phạm vi"
+            409, "Hệ thống đã có kho tổng; không tạo thêm kho"
         )
     record = Warehouse(id=str(uuid.uuid4()), name=cmd.name)
     db.add(record)
-    user.warehouse_scope = cmd.name
     db.flush()
     return {"id": record.id, "name": record.name, "ownerId": record.owner_id}

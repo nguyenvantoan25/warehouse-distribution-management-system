@@ -1,3 +1,4 @@
+from app.core.warehouse import warehouse_name
 from fastapi import APIRouter, Depends, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,7 +29,6 @@ def shippers(
         select(User).where(
             User.role == "SHIPPER",
             User.active.is_(True),
-            User.warehouse_scope == user.warehouse_scope,
         )
     ).all()
     return [{"id": person.id, "name": person.display_name or person.username} for person in people]
@@ -42,7 +42,7 @@ def tasks(
     query = (
         select(PickupTask).where(PickupTask.shipper_id == user.id)
         if user.role == "SHIPPER"
-        else select(PickupTask).where(PickupTask.warehouse_name == user.warehouse_scope)
+        else select(PickupTask).where(PickupTask.warehouse_name == warehouse_name(db))
     )
     return [task_dto(db, task) for task in db.scalars(query).all()]
 

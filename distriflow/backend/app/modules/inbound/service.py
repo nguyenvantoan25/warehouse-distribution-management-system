@@ -1,3 +1,4 @@
+from app.core.warehouse import warehouse_name, central_warehouse_id
 import uuid
 from fastapi import HTTPException
 from sqlalchemy import select, update
@@ -26,7 +27,7 @@ def scoped(db, user):
     query = select(InboundRequest).join(
         Warehouse, Warehouse.id == InboundRequest.warehouse_id
     )
-    if user.role == "SUPPLIER" and not user.warehouse_scope:
+    if user.role == "SUPPLIER" and not warehouse_name(db):
         query = query.where(
             Warehouse.owner_id.in_(
                 select(SupplyRelationship.owner_id).where(
@@ -35,7 +36,7 @@ def scoped(db, user):
             )
         )
     else:
-        query = query.where(Warehouse.name == user.warehouse_scope)
+        query = query.where(Warehouse.id == central_warehouse_id(db))
     if user.role == "SUPPLIER":
         query = query.where(InboundRequest.supplier_id.in_(memberships(db, user)))
     elif user.role == "RETAILER_OWNER":
@@ -53,6 +54,7 @@ def get_request(db, user, request_id):
 
 
 def dto(db, request):
+    from app.modules.inventory.carton_service import progress, inbound_counts
     owner = db.get(Organization, request.owner_id)
     supplier = db.get(Organization, request.supplier_id)
     lines = db.scalars(
@@ -85,6 +87,8 @@ def dto(db, request):
         "warehouseName": db.get(Warehouse, request.warehouse_id).name,
         "status": request.status,
         "version": request.version,
+        "cartonTracking": request.carton_tracking,
+        "cartonProgress": progress(db, request, "inbound") if request.carton_tracking else None,
         "note": request.note,
         "createdAt": request.created_at.isoformat() + "Z",
         "lines": [
@@ -95,6 +99,8 @@ def dto(db, request):
                 "skuName": db.get(Sku, line.sku_id).name,
                 "unit": db.get(Sku, line.sku_id).base_unit,
                 "quantity": line.quantity,
+                "scannedGood": inbound_counts(db, line).get("received", 0) if request.carton_tracking and request.status == "approved" else line.good,
+                "scannedQuarantined": inbound_counts(db, line).get("quarantined", 0) if request.carton_tracking and request.status == "approved" else line.quarantined,
                 "good": line.good,
                 "quarantined": line.quarantined,
                 "locationCode": ", ".join(p["code"] for p in assigned.get(line.id, []))
@@ -160,6 +166,8 @@ def persist(db, cmd, owner_id):
         ]
     )
     db.flush()
+    from app.modules.inventory.carton_service import generate
+    generate(db, request, db.scalars(select(InboundLine).where(InboundLine.request_id == request.id)).all())
     return dto(db, request)
 
 
@@ -189,6 +197,9 @@ def receive(db, request, cmd):
         raise HTTPException(422, "Phải kiểm nhận đủ các dòng hàng, không trùng dòng")
     for line in lines:
         received = submitted[line.id]
+        if request.carton_tracking:
+            from app.modules.inventory.carton_service import check_received
+            check_received(db, line, received.good, received.quarantined)
         if received.good + received.quarantined > line.quantity:
             raise HTTPException(422, "Tổng lượng kiểm nhận không được vượt kế hoạch")
         if (
@@ -214,7 +225,11 @@ def putaway(db, request, cmd):
         .order_by(InboundLine.sku_id, InboundLine.id)
     ).all()
     received = [line for line in lines if line.good + line.quarantined > 0]
-    plan = plan_putaway(db, request.warehouse_id, received, cmd.location_id)
+    if request.carton_tracking:
+        from .sku_putaway import plan as carton_slot_plan
+        plan = carton_slot_plan(db, request.warehouse_id, received, cmd.location_id)
+    else:
+        plan = plan_putaway(db, request.warehouse_id, received, cmd.location_id)
     for line, location, quantity, quarantined in plan:
         sku = db.get(Sku, line.sku_id)
         balance = db.scalar(
@@ -256,5 +271,8 @@ def putaway(db, request, cmd):
                 quarantined=quarantined,
             )
         )
+        if request.carton_tracking:
+            from app.modules.inventory.carton_service import place
+            place(db, line, location, balance, quarantined)
     request.status = "stocked"
     request.version += 1

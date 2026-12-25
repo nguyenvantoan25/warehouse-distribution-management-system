@@ -1,7 +1,9 @@
 """SQLAlchemy model registry used by versioned PostgreSQL migrations and tests."""
 
 from app.core.commands import AuditLog, CommandReceipt
+from app.modules.platform.notification_models import NotificationRead
 from app.modules.auth.models import User, AccessSession
+from app.modules.auth.avatar import UserAvatar
 from app.modules.dispatch.models import PickupTask, Package
 from app.modules.handover.models import (
     PackageScan,
@@ -26,6 +28,7 @@ from app.modules.inventory.models import (
     StockMovement,
 )
 from app.modules.inbound.models import InboundRequest, InboundLine
+from app.modules.inventory.carton_models import Carton, SkuLocation
 from app.modules.outbound.models import (
     OutboundRequest,
     OutboundLine,

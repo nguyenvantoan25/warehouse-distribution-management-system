@@ -5,6 +5,80 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/api/v1/auth/avatar": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Read Avatar",
+        "operationId": "read_avatar_api_v1_auth_avatar_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Save Avatar",
+        "operationId": "save_avatar_api_v1_auth_avatar_post",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvatarCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -83,6 +157,45 @@
         }
       }
     },
+    "/api/v1/auth/inbound-scanner-login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Inbound Scanner Login",
+        "operationId": "inbound_scanner_login_api_v1_auth_inbound_scanner_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "tags": [
@@ -119,7 +232,7 @@
     "/api/v1/accounts": {
       "get": {
         "tags": [
-          "account-scopes"
+          "accounts"
         ],
         "summary": "Accounts",
         "operationId": "accounts_api_v1_accounts_get",
@@ -138,10 +251,10 @@
     "/api/v1/accounts/{user_id}/scope": {
       "post": {
         "tags": [
-          "account-scopes"
+          "accounts"
         ],
-        "summary": "Scope",
-        "operationId": "scope_api_v1_accounts__user_id__scope_post",
+        "summary": "Retired Scope",
+        "operationId": "retired_scope_api_v1_accounts__user_id__scope_post",
         "parameters": [
           {
             "name": "user_id",
@@ -151,21 +264,45 @@
               "type": "string",
               "title": "User Id"
             }
+          }
+        ],
+        "responses": {
+          "410": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
-              ],
-              "title": "Idempotency-Key"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/directory/{user_id}/password/reveal": {
+      "post": {
+        "tags": [
+          "account-partner-directory"
+        ],
+        "summary": "Reveal Password",
+        "operationId": "reveal_password_api_v1_directory__user_id__password_reveal_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
             }
           }
         ],
@@ -174,7 +311,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ScopeCommand"
+                "$ref": "#/components/schemas/RevealPassword"
               }
             }
           }
@@ -255,6 +392,46 @@
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/directory/{user_id}": {
+      "get": {
+        "tags": [
+          "account-partner-directory"
+        ],
+        "summary": "Account Detail",
+        "operationId": "account_detail_api_v1_directory__user_id__get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -439,6 +616,137 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/realtime/revision": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Revision",
+        "operationId": "revision_api_v1_realtime_revision_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/realtime/events": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Events",
+        "operationId": "events_api_v1_realtime_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Inbox",
+        "operationId": "inbox_api_v1_notifications_get",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Mark Read",
+        "operationId": "mark_read_api_v1_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -719,6 +1027,208 @@
                 "schema": {
                   "$ref": "#/components/schemas/TaskDto"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pickup-tasks/{task_id}/destination-arrive": {
+      "post": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Arrive",
+        "operationId": "arrive_api_v1_pickup_tasks__task_id__destination_arrive_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionedCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pickup-tasks/{task_id}/delivery-confirm": {
+      "post": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Deliver",
+        "operationId": "deliver_api_v1_pickup_tasks__task_id__delivery_confirm_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionedCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbound-requests/{request_id}/confirm-receipt": {
+      "post": {
+        "tags": [
+          "delivery"
+        ],
+        "summary": "Receive",
+        "operationId": "receive_api_v1_outbound_requests__request_id__confirm_receipt_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionedCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -1352,6 +1862,495 @@
         }
       }
     },
+    "/api/v1/locations/management": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Management",
+        "operationId": "management_api_v1_locations_management_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationConfigurationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/{location_id}/availability": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Availability",
+        "operationId": "availability_api_v1_locations__location_id__availability_post",
+        "parameters": [
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Location Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-requests/{request_id}/cartons": {
+      "get": {
+        "tags": [
+          "inbound"
+        ],
+        "summary": "Cartons",
+        "operationId": "cartons_api_v1_inbound_requests__request_id__cartons_get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-scanner": {
+      "get": {
+        "tags": [
+          "inbound-scanner"
+        ],
+        "summary": "Documents",
+        "operationId": "documents_api_v1_inbound_scanner_get",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDocuments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-scanner/{request_id}": {
+      "get": {
+        "tags": [
+          "inbound-scanner"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_inbound_scanner__request_id__get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDocument"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-scanner/{request_id}/scans": {
+      "get": {
+        "tags": [
+          "inbound-scanner"
+        ],
+        "summary": "Scans",
+        "operationId": "scans_api_v1_inbound_scanner__request_id__scans_get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanHistory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-scanner/{request_id}/scan": {
+      "post": {
+        "tags": [
+          "inbound-scanner"
+        ],
+        "summary": "Scan",
+        "operationId": "scan_api_v1_inbound_scanner__request_id__scan_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDocument"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-requests/{request_id}/detail": {
+      "get": {
+        "tags": [
+          "inbound"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_inbound_requests__request_id__detail_get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inbound-requests/{request_id}/scan-carton": {
+      "post": {
+        "tags": [
+          "inbound"
+        ],
+        "summary": "Scan Carton",
+        "operationId": "scan_carton_api_v1_inbound_requests__request_id__scan_carton_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartonScan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inbound-requests/supplier-context": {
       "get": {
         "tags": [
@@ -1674,6 +2673,175 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PutawayCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbound-requests/{request_id}/cartons": {
+      "get": {
+        "tags": [
+          "outbound"
+        ],
+        "summary": "Cartons",
+        "operationId": "cartons_api_v1_outbound_requests__request_id__cartons_get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbound-requests/{request_id}/detail": {
+      "get": {
+        "tags": [
+          "outbound"
+        ],
+        "summary": "Detail",
+        "operationId": "detail_api_v1_outbound_requests__request_id__detail_get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/outbound-requests/{request_id}/scan-carton": {
+      "post": {
+        "tags": [
+          "outbound"
+        ],
+        "summary": "Scan Carton",
+        "operationId": "scan_carton_api_v1_outbound_requests__request_id__scan_carton_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartonScan"
               }
             }
           }
@@ -2317,6 +3485,29 @@
   },
   "components": {
     "schemas": {
+      "AvatarCommand": {
+        "properties": {
+          "pixels": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 349528
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixels",
+            "description": "Base64 of exactly 256x256x4 row-major RGBA bytes; null removes the current user's avatar. No image file, URL or SVG is accepted."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pixels"
+        ],
+        "title": "AvatarCommand"
+      },
       "AssignCommand": {
         "properties": {
           "version": {
@@ -2337,6 +3528,144 @@
           "shipper_id"
         ],
         "title": "AssignCommand"
+      },
+      "AvailabilityCommand": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "is_blocked": {
+            "type": "boolean",
+            "title": "Is Blocked"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "is_blocked",
+          "reason"
+        ],
+        "title": "AvailabilityCommand"
+      },
+      "AvailabilityResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "warehouseId": {
+            "type": "string",
+            "title": "Warehouseid"
+          },
+          "layoutVersion": {
+            "type": "integer",
+            "title": "Layoutversion"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "title": "Isblocked"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "warehouseId",
+          "layoutVersion",
+          "row",
+          "level",
+          "column",
+          "isBlocked",
+          "version",
+          "reason"
+        ],
+        "title": "AvailabilityResult"
+      },
+      "CartonScan": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Z0-9-]+$",
+            "title": "Code"
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "good",
+              "quarantined"
+            ],
+            "title": "Condition",
+            "default": "good"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "code"
+        ],
+        "title": "CartonScan"
       },
       "CreateAccount": {
         "properties": {
@@ -2417,6 +3746,78 @@
         ],
         "title": "DeleteAccount"
       },
+      "DeliveryDto": {
+        "properties": {
+          "arrivedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrivedat"
+          },
+          "arrivedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrivedby"
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliveredat"
+          },
+          "deliveredBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliveredby"
+          },
+          "receivedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receivedat"
+          },
+          "receivedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receivedby"
+          }
+        },
+        "type": "object",
+        "title": "DeliveryDto"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2494,6 +3895,31 @@
         ],
         "title": "InboundCreate"
       },
+      "LocationConfigurationDto": {
+        "properties": {
+          "warehouseId": {
+            "type": "string",
+            "title": "Warehouseid"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/ManagementLayoutDto"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/ManagedLocationDto"
+            },
+            "type": "array",
+            "title": "Locations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "warehouseId",
+          "layout",
+          "locations"
+        ],
+        "title": "LocationConfigurationDto"
+      },
       "LocationCreate": {
         "properties": {
           "warehouse_id": {
@@ -2535,6 +3961,124 @@
           "password"
         ],
         "title": "LoginCommand"
+      },
+      "ManagedLocationDto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "warehouseId": {
+            "type": "string",
+            "title": "Warehouseid"
+          },
+          "layoutVersion": {
+            "type": "integer",
+            "title": "Layoutversion"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "title": "Isblocked"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "warehouseId",
+          "layoutVersion",
+          "row",
+          "level",
+          "column",
+          "isBlocked",
+          "version"
+        ],
+        "title": "ManagedLocationDto"
+      },
+      "ManagementLayoutDto": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "levels": {
+            "type": "integer",
+            "title": "Levels"
+          },
+          "columns": {
+            "type": "integer",
+            "title": "Columns"
+          },
+          "rackType": {
+            "type": "string",
+            "const": "single",
+            "title": "Racktype"
+          },
+          "totalPositions": {
+            "type": "integer",
+            "title": "Totalpositions"
+          },
+          "capacityPerPosition": {
+            "type": "integer",
+            "title": "Capacityperposition"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "levels",
+          "columns",
+          "rackType",
+          "totalPositions",
+          "capacityPerPosition",
+          "version"
+        ],
+        "title": "ManagementLayoutDto"
       },
       "OutboundCreate": {
         "properties": {
@@ -2587,7 +4131,7 @@
           },
           "package_count": {
             "type": "integer",
-            "maximum": 100.0,
+            "maximum": 10000.0,
             "minimum": 1.0,
             "title": "Package Count"
           }
@@ -2658,7 +4202,7 @@
           },
           "total_positions": {
             "type": "integer",
-            "const": 800,
+            "const": 10000,
             "title": "Total Positions"
           }
         },
@@ -2669,6 +4213,26 @@
           "total_positions"
         ],
         "title": "RackInitializeCommand"
+      },
+      "ReadCommand": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ids"
+          },
+          "all": {
+            "type": "boolean",
+            "title": "All",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReadCommand"
       },
       "ReceiveCommand": {
         "properties": {
@@ -2764,6 +4328,30 @@
         ],
         "title": "RespondCommand"
       },
+      "RevealPassword": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "admin_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "format": "password",
+            "title": "Admin Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "admin_password"
+        ],
+        "title": "RevealPassword"
+      },
       "ReviewCommand": {
         "properties": {
           "version": {
@@ -2789,6 +4377,32 @@
         ],
         "title": "ReviewCommand"
       },
+      "RevisionDto": {
+        "properties": {
+          "revisions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Revisions"
+          },
+          "pollAfterSeconds": {
+            "type": "integer",
+            "title": "Pollafterseconds",
+            "default": 2
+          },
+          "checkedAt": {
+            "type": "string",
+            "title": "Checkedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revisions",
+          "checkedAt"
+        ],
+        "title": "RevisionDto"
+      },
       "ScanCommand": {
         "properties": {
           "version": {
@@ -2810,29 +4424,180 @@
         ],
         "title": "ScanCommand"
       },
-      "ScopeCommand": {
+      "ScanDocument": {
         "properties": {
-          "warehouse_id": {
+          "id": {
             "type": "string",
-            "title": "Warehouse Id"
+            "title": "Id"
           },
-          "organization_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organization Id"
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "supplierName": {
+            "type": "string",
+            "title": "Suppliername"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ScanProgress"
+          },
+          "canScan": {
+            "type": "boolean",
+            "title": "Canscan"
           }
         },
         "type": "object",
         "required": [
-          "warehouse_id"
+          "id",
+          "code",
+          "version",
+          "status",
+          "supplierName",
+          "progress",
+          "canScan"
         ],
-        "title": "ScopeCommand"
+        "title": "ScanDocument"
+      },
+      "ScanDocuments": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScanDocument"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "title": "ScanDocuments"
+      },
+      "ScanHistory": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScanHistoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "offset",
+          "limit"
+        ],
+        "title": "ScanHistory"
+      },
+      "ScanHistoryItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "skuCode": {
+            "type": "string",
+            "title": "Skucode"
+          },
+          "skuName": {
+            "type": "string",
+            "title": "Skuname"
+          },
+          "scannedAt": {
+            "type": "string",
+            "title": "Scannedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "skuCode",
+          "skuName",
+          "scannedAt"
+        ],
+        "title": "ScanHistoryItem"
+      },
+      "ScanInput": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Z0-9-]+$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "code"
+        ],
+        "title": "ScanInput"
+      },
+      "ScanProgress": {
+        "properties": {
+          "scanned": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Scanned"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scanned",
+          "total"
+        ],
+        "title": "ScanProgress"
       },
       "SkuCreate": {
         "properties": {
@@ -2895,10 +4660,18 @@
             "title": "Supplier Id"
           },
           "sku_code": {
-            "type": "string",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Sku Code"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku Code",
+            "description": "Omit or null to generate an internal SP-<12 uppercase hex> SKU; provide an existing code to reuse a product. Blank strings are invalid."
           },
           "product_name": {
             "anyOf": [
@@ -2930,8 +4703,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "supplier_id",
-          "sku_code"
+          "supplier_id"
         ],
         "title": "SupplyCodeCreate"
       },
@@ -2960,6 +4732,38 @@
       },
       "TaskDto": {
         "properties": {
+          "outboundId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outboundid"
+          },
+          "destinationName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinationname"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "receiptId": {
             "anyOf": [
               {

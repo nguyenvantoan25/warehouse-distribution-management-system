@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 from app.core.commands import utcnow
@@ -12,6 +12,13 @@ def uid():
 
 class OutboundRequest(Base):
     __tablename__ = "outbound_requests"
+    __table_args__ = (
+        CheckConstraint("(destination_arrived_at IS NULL) = (destination_arrived_by IS NULL)", name="ck_delivery_arrival_actor"),
+        CheckConstraint("(delivered_at IS NULL) = (delivered_by IS NULL)", name="ck_delivery_delivered_actor"),
+        CheckConstraint("(received_at IS NULL) = (received_by IS NULL)", name="ck_delivery_received_actor"),
+        CheckConstraint("delivered_at IS NULL OR (destination_arrived_at IS NOT NULL AND delivered_at >= destination_arrived_at)", name="ck_delivery_arrival_first"),
+        CheckConstraint("received_at IS NULL OR (delivered_at IS NOT NULL AND received_at >= delivered_at)", name="ck_delivery_received_last"),
+    )
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
     code: Mapped[str] = mapped_column(String, unique=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
@@ -19,8 +26,15 @@ class OutboundRequest(Base):
     shipper_mode: Mapped[str] = mapped_column(String)
     shipper_id: Mapped[str] = mapped_column(String, default="")
     status: Mapped[str] = mapped_column(String, default="submitted")
+    carton_tracking: Mapped[bool] = mapped_column(Boolean, default=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    destination_arrived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    destination_arrived_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    delivered_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    received_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     __mapper_args__ = {"version_id_col": version, "version_id_generator": False}
 
 

@@ -44,6 +44,7 @@ def test_create_edit_delete_each_group_and_revoke_sessions_without_exposing_pass
     request = body(role)
     created = post(client, headers, PATH, request, 201, "create-directory").json()
     assert created["role"] == role and created["name"] == request["name"]
+    assert "warehouseName" not in created and "warehouse_scope" not in created
     assert "password" not in created and "password_hash" not in created
     assert (
         post(client, headers, PATH, request, 201, "create-directory").json() == created
@@ -117,7 +118,7 @@ def test_create_edit_delete_each_group_and_revoke_sessions_without_exposing_pass
         )
 
 
-@pytest.mark.parametrize("role", ["supplier", "retailer", "shipper", "dispatch"])
+@pytest.mark.parametrize("role", ["supplier", "retailer", "shipper"])
 def test_only_admin_manages_directory(client, role):
     headers = login(client, role)
     assert client.get(PATH).status_code == 403
@@ -159,13 +160,10 @@ def test_username_conflict_rolls_back_new_organization_and_preserves_existing_pa
         assert db.get(User, "supplier").password_hash == original_hash
 
 
-def test_cannot_manage_foreign_warehouse_or_change_role(client):
+def test_cannot_manage_admin_account_or_change_role(client):
     headers = login(client, "admin")
-    with database() as db:
-        db.get(User, "supplier").warehouse_scope = "Kho B"
-        db.commit()
-    assert all(a["id"] != "supplier" for a in client.get(PATH).json()["accounts"])
-    post(client, headers, PATH + "/supplier/delete", {"version": 1}, 404)
+    assert all(a["id"] != "admin" for a in client.get(PATH).json()["accounts"])
+    post(client, headers, PATH + "/admin/delete", {"version": 1}, 404)
     post(
         client,
         headers,

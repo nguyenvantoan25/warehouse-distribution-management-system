@@ -1,3 +1,4 @@
+from app.core.warehouse import central_warehouse_id
 from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -14,6 +15,11 @@ def scoped_balances(db: Session, warehouse_name: str):
 
 def issue_reserved_stock(db: Session, task_id: str, warehouse_name: str):
     """Called inside the handover transaction; never commits independently."""
+    from .carton_service import issue
+    issue(db, task_id)
+    from app.modules.outbound.models import OutboundTask, OutboundRequest
+    from .carton_models import Carton
+    source = db.scalar(select(OutboundRequest).join(OutboundTask, OutboundTask.request_id == OutboundRequest.id).where(OutboundTask.task_id == task_id))
     reservations = db.scalars(
         select(StockReservation)
         .where(StockReservation.task_id == task_id)
@@ -35,6 +41,8 @@ def issue_reserved_stock(db: Session, task_id: str, warehouse_name: str):
         warehouse = db.get(Warehouse, balance.warehouse_id) if balance else None
         if not balance or not warehouse or warehouse.name != warehouse_name:
             raise HTTPException(409, "Lượng giữ không thuộc kho bàn giao")
+        if (not source or not source.carton_tracking) and db.scalar(select(Carton.id).where(Carton.balance_id == balance.id).limit(1)):
+            raise HTTPException(409, "Phiếu cũ dùng số dư đã có mã Thùng mới; cần đối chiếu trước, không tự ghi xuất các mã chưa xác định")
         if (
             balance.reserved < reservation.quantity
             or balance.on_hand - balance.unavailable < reservation.quantity
@@ -87,7 +95,7 @@ def hold_stock(db, user, cmd):
         .join(Warehouse, Warehouse.id == InventoryBalance.warehouse_id)
         .where(
             InventoryBalance.id == cmd.balance_id,
-            Warehouse.name == user.warehouse_scope,
+            Warehouse.id == central_warehouse_id(db),
         )
         .with_for_update()
     )
@@ -96,6 +104,16 @@ def hold_stock(db, user, cmd):
     before = balance_dto(balance)
 
     def apply():
+        from .carton_models import Carton
+        has_cartons = db.scalar(select(Carton.id).where(Carton.balance_id == balance.id).limit(1))
+        if has_cartons:
+            units = db.scalars(select(Carton).where(Carton.balance_id == balance.id,
+                Carton.state == ("quarantined" if cmd.release else "stocked"),
+                Carton.outbound_line_id.is_(None)).order_by(Carton.code).limit(cmd.quantity).with_for_update()).all()
+            if len(units) != cmd.quantity:
+                raise HTTPException(409, "Không đủ mã Thùng phù hợp để khóa/mở khóa; cần đối chiếu tồn cũ")
+            for carton in units:
+                carton.state = "stocked" if cmd.release else "quarantined"
         condition = (
             InventoryBalance.unavailable >= cmd.quantity
             if cmd.release

@@ -144,7 +144,7 @@ def test_supplier_to_retailer_to_handover_full_workflow(client):
     )
     assert len(task["packages"]) == 3
     assert totals(client)["onHand"] == 110
-    headers = login(client, "dispatch")
+    headers = login(client, "admin")
     task = post(
         client,
         headers,

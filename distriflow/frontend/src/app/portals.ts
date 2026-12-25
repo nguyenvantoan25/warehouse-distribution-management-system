@@ -1,6 +1,6 @@
 // UI boundaries do not replace API permissions and data scope.
 export const portalRoles = {
-  operations: ['WAREHOUSE_ADMIN', 'DISPATCH_MANAGER'],
+  operations: ['WAREHOUSE_ADMIN'],
   supplier: ['SUPPLIER'],
   retailer: ['RETAILER_OWNER'],
   shipper: ['SHIPPER'],

@@ -1,19 +1,14 @@
 import hashlib
 import uuid
 from fastapi import HTTPException
-from sqlalchemy import delete, or_, select
-from app.core.commands import utcnow
+from sqlalchemy import delete, select, func
+from app.core.commands import AuditLog, utcnow
 from app.modules.auth.access import password_hash
 from app.modules.auth.models import AccessSession, User
 from app.modules.catalog.models import Organization, PartnerMembership
+from .passwords import encrypt
 
 ROLES = ("SHIPPER", "SUPPLIER", "RETAILER_OWNER")
-
-
-def visible_users(actor):
-    return or_(
-        User.warehouse_scope == actor.warehouse_scope, User.warehouse_scope == ""
-    )
 
 
 def organizations(db, user_id):
@@ -27,6 +22,12 @@ def organizations(db, user_id):
 def profile(db, user):
     linked = organizations(db, user.id)
     org = linked[0] if len(linked) == 1 else None
+    created_at, updated_at = db.execute(select(
+        func.min(AuditLog.at).filter(AuditLog.action == "directory.create"),
+        func.max(AuditLog.at),
+    ).where(AuditLog.object_id == user.id, AuditLog.action.in_(
+        ["directory.create", "directory.update", "directory.delete"]
+    ))).one()
     return {
         "id": user.id,
         "username": user.username,
@@ -34,8 +35,10 @@ def profile(db, user):
         "role": user.role,
         "active": user.active,
         "deleted": user.deleted_at is not None,
-        "warehouseName": user.warehouse_scope,
         "version": user.version,
+        "createdAt": created_at.isoformat() + "Z" if created_at else None,
+        "updatedAt": updated_at.isoformat() + "Z" if updated_at else None,
+        "passwordViewAvailable": bool(user.password_ciphertext),
         "organizationId": org.id if org else None,
         "organizationCount": len(linked),
         "suppliedGoods": (
@@ -47,7 +50,7 @@ def profile(db, user):
 def listing(db, actor):
     users = db.scalars(
         select(User)
-        .where(visible_users(actor), User.role.in_(ROLES), User.deleted_at.is_(None))
+        .where(User.role.in_(ROLES), User.deleted_at.is_(None))
         .order_by(User.username)
     ).all()
     # Legacy organizations without a live account can be explicitly linked during create.
@@ -78,7 +81,7 @@ def listing(db, actor):
 def target(db, actor, user_id):
     user = db.scalar(
         select(User)
-        .where(User.id == user_id, visible_users(actor), User.role.in_(ROLES))
+        .where(User.id == user_id, User.role.in_(ROLES))
         .with_for_update()
     )
     if user is None:
@@ -169,9 +172,9 @@ def create(db, actor, cmd):
         display_name=cmd.name,
         password_hash=password_hash(cmd.password.get_secret_value()),
         role=cmd.role,
-        warehouse_scope=actor.warehouse_scope,
         active=True,
     )
+    user.password_ciphertext = encrypt(user.id, cmd.password.get_secret_value())
     db.add(user)
     db.flush()
     if org:
@@ -211,6 +214,7 @@ def update(db, user, cmd):
     user.display_name = cmd.name
     if cmd.password is not None:
         user.password_hash = password_hash(cmd.password.get_secret_value())
+        user.password_ciphertext = encrypt(user.id, cmd.password.get_secret_value())
     # Also bump version if only shared organization fields changed.
     user.version += 1
     db.execute(delete(AccessSession).where(AccessSession.user_id == user.id))
@@ -222,6 +226,7 @@ def remove(db, user, cmd):
     check_version(user, cmd.version)
     user.active = False
     user.deleted_at = utcnow()
+    user.password_ciphertext = None
     for org in organizations(db, user.id):
         if not other_members(db, org.id, user.id):
             org.active = False

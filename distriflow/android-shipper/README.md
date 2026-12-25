@@ -1,5 +1,9 @@
 # DistriFlow Shipper — Android native
 
+Ứng dụng **chỉ quét nhập kho** là app khác: [android-inbound-scanner](../android-inbound-scanner/README.md).
+Module `:inbound-scanner` dùng chung wrapper/toolchain ở đây nhưng có APK, session,
+màn hình và quyền riêng; không thêm quét nhập vào vai trò shipper.
+
 Ứng dụng Android riêng cho vai trò **SHIPPER**, dùng Java/native Android Views. Không phải WebView và không đóng gói các màn hình quản trị của website.
 
 ## APK cài thử
@@ -16,7 +20,7 @@ Mật khẩu/tài khoản không nằm trong APK. App không tự tạo nhiệm 
 - Danh sách nhiệm vụ được phân cho chính tài khoản; nhận nhiệm vụ có xác nhận, báo đến kho (tự khai báo, không phải GPS).
 - Quét QR/mã vạch bằng camera qua Google Code Scanner, nhập mã/đầu đọc bàn phím dự phòng. Chọn nhiệm vụ đã nhận và đã đến kho trước khi mở quét.
 - Xem tiến độ từ máy chủ, mã sai/trùng không tăng tiến độ; xác nhận nhận hàng chỉ khi đủ kiện và có quyền.
-- Chờ kho xác nhận; xem nhiệm vụ hoàn tất trong Lịch sử và **biên nhận chính thức** qua API: mã biên nhận, hai xác nhận, danh sách kiện, SKU/số lượng đã ghi xuất.
+- Chờ kho ghi xuất, sau đó xác nhận đến đại lý và xác nhận đã giao; chỉ khi đại lý xác nhận nhận hàng thì đơn hoàn thành trong Lịch sử và **biên nhận chính thức** qua API: mã biên nhận, hai xác nhận, danh sách kiện, SKU/số lượng đã ghi xuất.
 - Gửi version, CSRF và Idempotency-Key; lỗi mạng/5xx giữ nguyên body và key của lệnh để thử lại. Không tự báo thành công khi mất kết nối.
 
 Camera cần Google Play services và mô-đun scanner; lần đầu có thể cần mạng để tải mô-đun. Thiết bị không hỗ trợ/camera lỗi có thể nhập mã thủ công. Mã quét không tự mở URL hoặc cấp quyền; vẫn gửi mã và phiên lên API để kiểm tra. Tích hợp theo [hướng dẫn chính thức Google](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), dependency pin `16.1.0`.
@@ -151,3 +155,23 @@ tự lùi trang nếu dữ liệu giảm. Thành công có Toast; lỗi có dial
 chưa đồng bộ. Không thêm push hoặc ghi dữ liệu test vào kho. `PageWindow` có 6 unit test
 biên, nâng tổng JVM tests lên 29. Build/app test APK/lint đạt ngày 02/12/2026; chưa kiểm
 tra UI/camera trên thiết bị Android. APK và checksum ở `../artifacts/`.
+
+## Đồng bộ foreground — 0.4.0-debug
+
+VersionCode 6 tự đọc nhiệm vụ mỗi 5 giây khi Activity đang mở. Chỉ vẽ lại khi dữ liệu
+đổi; giữ trang/lựa chọn hợp lệ, không cập nhật dưới EditText/popup/camera, khi đang gửi
+lệnh hoặc còn POST chưa rõ kết quả. Dừng timer khi Activity pause. Khi mất kết nối,
+`dataFresh=false` chặn thao tác và tự đọc lại; phiên bị thu hồi trả về đăng nhập.
+
+Đây là polling foreground, **không phải FCM/push khi đóng app**. Build/lint và 29 JVM
+tests đạt; chưa chạy UI/polling/camera trên thiết bị. Tài liệu API và phạm vi realtime
+web ở mục 32 README gốc; không cần migration database.
+
+
+## Giao hàng đến đại lý - bản 0.5.0
+
+- Kho xác nhận bàn giao chỉ ghi xuất, đơn còn đang giao.
+- Shipper mở nhiệm vụ, bấm **Tôi đã đến đại lý** rồi **Xác nhận đã giao hàng**; cả hai có popup và gửi version/CSRF/Idempotency-Key. Mốc đến nơi là tự khai báo, không xác minh GPS.
+- `delivered` là chờ đại lý xác nhận; chỉ `completed` vào danh sách lịch sử hoàn thành. Shipper không được xác nhận thay đại lý.
+- Backend cần migration `20261203_08` và ba endpoint giao nhận mới. Giữ biên nhận tại kho tách biệt với hoàn thành đơn; các bước này không trừ tồn thêm.
+- APK versionCode 7; build/lint và 32 JVM tests đã đạt. UI trên thiết bị thật chưa được xác minh.

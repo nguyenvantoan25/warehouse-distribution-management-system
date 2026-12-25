@@ -1,5 +1,7 @@
 --
 -- PostgreSQL database dump
+-- Historical schema-only snapshot through 20261203_09, not the current Alembic head.
+-- Current metadata: docs/database-schema.json; notification read state is migration 20261208_10.
 --
 
 \restrict 0Y4tANym5vTt3QKTHpbin96mdrKe3TfnsapMqZPRRehXMVgh2SNhH6WaSXltE4Q
@@ -1304,3 +1306,14 @@ ALTER TABLE ONLY public.supply_relationships
 --
 
 \unrestrict 0Y4tANym5vTt3QKTHpbin96mdrKe3TfnsapMqZPRRehXMVgh2SNhH6WaSXltE4Q
+
+-- Avatar table added by migration 20261213_16, verified on PostgreSQL.
+SET search_path TO public;
+CREATE TABLE user_avatars (
+	user_id VARCHAR NOT NULL, 
+	png BYTEA NOT NULL, 
+	digest VARCHAR(64) NOT NULL, 
+	updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	PRIMARY KEY (user_id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);

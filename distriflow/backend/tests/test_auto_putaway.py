@@ -26,6 +26,8 @@ def received(db, request_id="incoming", items=None):
             owner_id="retailer-a",
             supplier_id="supplier-a",
             status="received",
+            # These fixtures model receipts already checked in before carton tracking.
+            carton_tracking=False,
             version=1,
         )
     )

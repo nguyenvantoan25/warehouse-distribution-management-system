@@ -22,7 +22,7 @@ def register(client, headers, code="DIST-01", name="Tên do admin nhập"):
     )
 
 
-def test_supplier_entry_creates_catalog_and_is_atomic_and_scoped(client):
+def test_supplier_entry_creates_catalog_and_is_atomic_and_scoped(client, monkeypatch):
     headers = login(client, "admin")
     relation = register(client, headers)
     same = register(client, headers)
@@ -90,7 +90,7 @@ def test_supplier_entry_creates_catalog_and_is_atomic_and_scoped(client):
     with database() as db:
         from app.modules.auth.models import User
 
-        db.get(User, "supplier").warehouse_scope = "Kho B"
+        monkeypatch.setenv("CENTRAL_WAREHOUSE_ID", "WH-B")
         db.commit()
     login(client, "supplier")
     assert relation["sku_id"] not in [
@@ -109,6 +109,7 @@ def test_supplier_inbound_and_multiple_dealers_compete_for_warehouse_stock(clien
         slot.rack_row = slot.rack_level = slot.rack_bay = slot.rack_depth = 1
         db.commit()
     headers = login(client, "admin")
+    post(client, headers, '/inventory/rack-map/initialize', {'warehouse_id': 'WH', 'total_positions': 10000})
     relation = register(client, headers)
     supplier = login(client, "supplier")
     incoming = {
@@ -139,6 +140,10 @@ def test_supplier_inbound_and_multiple_dealers_compete_for_warehouse_stock(clien
         ),
         ("putaway", {}),
     ]:
+        if action == "receive":
+            records = client.get(f'/api/v1/inbound-requests/{inbound["id"]}/cartons').json()['items']
+            for record in records:
+                inbound = post(client, headers, f'/inbound-requests/{inbound["id"]}/scan-carton', {'version': inbound['version'], 'code': record['code']})
         inbound = post(
             client,
             headers,
@@ -198,14 +203,11 @@ def test_supplier_inbound_and_multiple_dealers_compete_for_warehouse_stock(clien
         {"version": orders[1]["version"]},
     )
     with database() as db:
-        balance = db.scalar(
+        balances = db.scalars(
             select(InventoryBalance).where(InventoryBalance.sku_code == "DIST-01")
-        )
-        assert (balance.owner_id, balance.on_hand, balance.reserved) == (
-            relation["owner_id"],
-            10,
-            6,
-        )
+        ).all()
+        assert len(balances) == 10 and all(b.owner_id == relation['owner_id'] and b.on_hand == 1 for b in balances)
+        assert sum(b.reserved for b in balances) == 6
 
 
 def test_no_implicit_warehouse_or_product_on_failed_registration(client):

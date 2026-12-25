@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLiveRefresh } from '../../shared/realtime/useLiveRefresh'
+
 import { useNotice } from '../../shared/feedback/notifications'
 
 import { onMounted, ref } from 'vue'
@@ -7,7 +9,8 @@ import { getSupplierIntake, submitSupplierIntake, type SupplierProduct } from '.
 const emit = defineEmits<{ saved: [id: string]; close: [] }>()
 const products = ref<SupplierProduct[]>([]); const loading = ref(true); const busy = ref(false); const error = useNotice('error')
 const lines = ref([{ sku_id: '', quantity: 1 }])
-async function load() { loading.value = true; error.value = ''; try { products.value = (await getSupplierIntake()).products } catch(e) { error.value = e instanceof Error ? e.message : 'Không tải được hàng cung ứng' } finally { loading.value = false } }
+async function load(silent: unknown = false) {
+  silent = silent === true; if (!silent) loading.value = true; error.value = ''; try { products.value = (await getSupplierIntake()).products } catch(e) { error.value = e instanceof Error ? e.message : 'Không tải được hàng cung ứng' } finally { loading.value = false } }
 async function save() {
   if (busy.value) return
   if (lines.value.some(line => !products.value.some(p => p.id === line.sku_id))) { error.value = 'Chọn mặt hàng đã được admin cấp mã.'; return }
@@ -18,6 +21,7 @@ async function save() {
   finally { busy.value = false }
 }
 onMounted(load)
+useLiveRefresh(['catalog'], () => load(true), () => loading.value || busy.value)
 </script>
 <template>
   <div class="module-modal" role="dialog" aria-modal="true" aria-label="Tạo yêu cầu nhập">
@@ -34,7 +38,6 @@ onMounted(load)
             <button type="button" class="ops-icon-button" :aria-label="`Xóa dòng ${index+1}`" :disabled="busy || lines.length === 1" @click="lines.splice(index,1)"><Trash2 :size="16"/></button>
           </div>
           <p v-if="!products.length && !error" class="module-note">Chưa có mặt hàng được cấp. Admin cần khai báo hàng cung ứng cho tài khoản này.</p>
-          <p class="module-note">Phiếu được gửi đến kho để duyệt. Tồn kho cập nhật sau kiểm nhận và nhập kho.</p>
           <button v-if="error || !products.length" type="button" class="ops-button secondary" :disabled="busy" @click="load">Tải lại danh sách hàng</button>
         </template>
       </div>

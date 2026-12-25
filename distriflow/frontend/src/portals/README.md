@@ -4,7 +4,7 @@ Một ứng dụng Vue, một bản build/deploy; các cổng có route riêng v
 
 | Thư mục | Vai trò | Đường dẫn |
 | --- | --- | --- |
-| operations | WAREHOUSE_ADMIN, DISPATCH_MANAGER | /admin |
+| operations | WAREHOUSE_ADMIN | /admin |
 | supplier | SUPPLIER | /supplier |
 | retailer | RETAILER_OWNER | /retailer |
 | shipper | SHIPPER, bản web dự phòng | /shipper/tasks |
@@ -12,6 +12,9 @@ Một ứng dụng Vue, một bản build/deploy; các cổng có route riêng v
 `app/portals.ts` xác định role thuộc cổng và trang chủ. `router/index.ts` ghép route,
 kiểm tra cả cổng lẫn permission trên mọi route cha/con. Backend vẫn là nơi quyết định
 quyền thao tác và phạm vi dữ liệu; lazy loading không phải cơ chế bảo mật.
+
+Role điều phối riêng đã gộp vào `WAREHOUSE_ADMIN` ngày 03/12/2026; màn hình
+`/admin/dispatch` vẫn là module điều phối của admin, không phải một role khác.
 
 Nhà cung cấp dùng `shared/layouts/PartnerShell.vue`. Đại lý dùng `RetailerLayout.vue`
 riêng theo mẫu `Agents/src/App.tsx`: header ngang, banner kho, danh mục dạng thẻ và
@@ -45,3 +48,13 @@ API client báo lỗi tập trung; `command` chỉ thông báo thành công sau 
 reset theo bộ lọc và clamp trang khi dữ liệu giảm. API vẫn trả mảng trong quyền hiện có,
 chưa phải server pagination. Không chia trang dòng phiếu đang soạn hoặc sơ đồ kệ.
 Chi tiết phạm vi, kiểm thử và giới hạn ở mục 30 báo cáo README ngoài thư mục code.
+
+## Đồng bộ dữ liệu
+
+`App.vue` mở/đóng SSE theo phiên qua `shared/realtime/client.ts`; các feature đăng ký
+topic bằng `useLiveRefresh`. Không reload toàn trang hoặc remount form để nhận thay đổi.
+Các loader nhận `true` để tải nền; MouseEvent từ nút Làm mới không được coi là cờ nền.
+Có coalescing/defer khi đang gửi lệnh, xác nhận hoặc nhập kiểm nhận; dừng listener khi
+component unmount. SSE chỉ báo invalidation, dữ liệu tiếp tục lấy từ API đã kiểm tra quyền.
+Handshake sau reconnect luôn yêu cầu tải lại, không bỏ qua thay đổi trong lúc offline.
+Giới hạn SSE/foreground và kiểm chứng tại mục 32 báo cáo gốc.

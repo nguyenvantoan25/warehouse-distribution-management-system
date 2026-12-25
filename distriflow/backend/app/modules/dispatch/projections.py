@@ -6,9 +6,15 @@ from app.modules.auth.models import User
 from app.modules.handover.models import PackageScan, Receipt
 from .models import PickupTask, Package
 from .schemas import TaskDto
+from app.modules.outbound.models import OutboundRequest, OutboundTask
+from app.modules.catalog.models import Organization
+from app.modules.delivery.projections import delivery_dto
 
 
 def task_dto(db: Session, task: PickupTask) -> TaskDto:
+    link = db.scalar(select(OutboundTask).where(OutboundTask.task_id == task.id))
+    request = db.get(OutboundRequest, link.request_id) if link else None
+    destination = db.get(Organization, request.owner_id) if request else None
     shipper = db.get(User, task.shipper_id)
     packages = db.scalars(select(Package).where(Package.task_id == task.id)).all()
     scanned = {
@@ -18,6 +24,9 @@ def task_dto(db: Session, task: PickupTask) -> TaskDto:
         ).all()
     }
     return TaskDto(
+        outboundId=request.id if request else None,
+        destinationName=destination.name if destination else None,
+        delivery=delivery_dto(request) if request else None,
         id=task.id,
         code=task.code,
         warehouseName=task.warehouse_name,

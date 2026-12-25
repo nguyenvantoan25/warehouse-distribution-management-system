@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from app.core.database import SessionLocal
 from app.modules.auth.models import User, AccessSession
 from app.modules.auth.access import password_hash
+from app.modules.directory.passwords import encrypt
 
 
 def main():
@@ -25,6 +26,7 @@ def main():
         if getpass("Nhập lại mật khẩu: ") != password:
             parser.error("Mật khẩu không trùng khớp")
         user.password_hash = password_hash(password)
+        user.password_ciphertext = encrypt(user.id, password) if user.role in {"SHIPPER", "SUPPLIER", "RETAILER_OWNER"} else None
         db.execute(delete(AccessSession).where(AccessSession.user_id == user.id))
         db.commit()
         print(

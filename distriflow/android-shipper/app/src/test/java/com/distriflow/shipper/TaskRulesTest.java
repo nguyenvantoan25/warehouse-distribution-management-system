@@ -6,6 +6,9 @@ import java.util.Set;
 import static org.junit.Assert.*;
 
 public class TaskRulesTest {
+    @Test public void warehouseIssueIsNotCompleted(){assertTrue(TaskRules.deliveryInProgress("handed_over"));assertTrue(TaskRules.deliveryInProgress("destination_arrived"));assertTrue(TaskRules.deliveryInProgress("delivered"));assertFalse(TaskRules.deliveryInProgress("completed"));}
+    @Test public void onlyRetailerReceiptCompletes(){assertEquals("Đã giao · Chờ đại lý xác nhận",TaskRules.statusLabel("delivered",true,true));assertEquals("Hoàn thành",TaskRules.statusLabel("completed",true,true));}
+    @Test public void deliveryCannotRescanStock(){for(String status:List.of("destination_arrived","delivered","completed"))assertFalse(TaskRules.canScan(status,true,true));}
     @Test public void needsArrival(){assertFalse(TaskRules.canScan("ready_for_handover",true,false));}
     @Test public void needsAcceptance(){assertFalse(TaskRules.canScan("ready_for_handover",false,true));}
     @Test public void allPackagesMustMatch(){assertTrue(TaskRules.canConfirm("ready_for_handover",true,true,List.of("P1","P2"),Set.of("P1","P2")));}

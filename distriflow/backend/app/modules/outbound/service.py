@@ -1,3 +1,4 @@
+from app.core.warehouse import central_warehouse_id
 import uuid
 from fastapi import HTTPException
 from sqlalchemy import select, update
@@ -18,13 +19,14 @@ from .models import (
     OutboundTask,
     PackageItem,
 )
+from app.modules.delivery.projections import delivery_dto
 
 
 def scoped(db, user):
     query = (
         select(OutboundRequest)
         .join(Warehouse, Warehouse.id == OutboundRequest.warehouse_id)
-        .where(Warehouse.name == user.warehouse_scope)
+        .where(Warehouse.id == central_warehouse_id(db))
     )
     if user.role == "RETAILER_OWNER":
         query = query.where(OutboundRequest.owner_id.in_(memberships(db, user)))
@@ -41,6 +43,7 @@ def get_request(db, user, request_id):
 
 
 def dto(db, request):
+    from app.modules.inventory.carton_service import progress
     owner = db.get(Organization, request.owner_id)
     link = db.get(OutboundTask, request.id)
     lines = db.scalars(
@@ -54,7 +57,10 @@ def dto(db, request):
         "warehouseId": request.warehouse_id,
         "warehouseName": db.get(Warehouse, request.warehouse_id).name,
         "status": request.status,
+        "delivery": delivery_dto(request),
         "version": request.version,
+        "cartonTracking": request.carton_tracking,
+        "cartonProgress": progress(db, request, "outbound") if request.carton_tracking else None,
         "shipperMode": request.shipper_mode,
         "shipperId": request.shipper_id,
         "taskId": link.task_id if link else None,
@@ -74,6 +80,8 @@ def dto(db, request):
 
 
 def create(db, user, cmd):
+    if sum(line.quantity for line in cmd.lines) > 10000:
+        raise HTTPException(422, "Mỗi phiếu tối đa 10.000 Thùng")
     owner_scope(db, user, cmd.owner_id)
     target_warehouse = warehouse(db, user, cmd.warehouse_id)
     validate_lines(db, cmd.owner_id, cmd.lines, target_warehouse.owner_id)
@@ -83,7 +91,6 @@ def create(db, user, cmd):
             not shipper
             or not shipper.active
             or shipper.role != "SHIPPER"
-            or shipper.warehouse_scope != user.warehouse_scope
         ):
             raise HTTPException(422, "Shipper chỉ định không hợp lệ")
     elif cmd.shipper_id:
@@ -137,8 +144,17 @@ def approve(db, request, cmd):
             quantity = min(
                 remaining, balance.on_hand - balance.reserved - balance.unavailable
             )
+            if request.carton_tracking:
+                from sqlalchemy import func
+                from app.modules.inventory.carton_models import Carton
+                identified = db.scalar(select(func.count()).select_from(Carton).where(
+                    Carton.balance_id == balance.id, Carton.state == "stocked", Carton.outbound_line_id.is_(None)))
+                quantity = min(quantity, identified)
             if quantity <= 0:
                 continue
+            if request.carton_tracking:
+                from app.modules.inventory.carton_service import reserve
+                reserve(db, line, balance, quantity)
             result = db.execute(
                 update(InventoryBalance)
                 .where(
@@ -162,7 +178,7 @@ def approve(db, request, cmd):
                 break
         if remaining:
             raise HTTPException(
-                409, f"SKU {sku.code} không đủ khả dụng; chưa giữ hàng cho yêu cầu này"
+                409, f"SKU {sku.code} không đủ Thùng khả dụng có mã riêng; tồn cũ chưa định danh không được tự tạo mã. Chưa giữ hàng cho yêu cầu này"
             )
     request.status = "approved"
     request.version += 1
@@ -170,6 +186,9 @@ def approve(db, request, cmd):
 
 def pick(db, request, cmd):
     state(request, cmd, {"approved"})
+    if request.carton_tracking:
+        from app.modules.inventory.carton_service import check_picked
+        check_picked(db, request)
     request.status = "picked"
     request.version += 1
 
@@ -179,6 +198,8 @@ def pack(db, request, cmd):
     lines = db.scalars(
         select(OutboundLine).where(OutboundLine.request_id == request.id)
     ).all()
+    if request.carton_tracking and cmd.package_count != sum(line.quantity for line in lines):
+        raise HTTPException(422, "Mỗi Thùng là một kiện: số kiện phải bằng tổng Thùng của phiếu")
     task = PickupTask(
         code="BG-" + request.code[3:],
         warehouse_name=db.get(Warehouse, request.warehouse_id).name,
@@ -189,13 +210,16 @@ def pack(db, request, cmd):
     db.add(OutboundTask(request_id=request.id, task_id=task.id))
     packages = [
         Package(task_id=task.id, code=f"{task.code}-K{i+1:03}")
-        for i in range(cmd.package_count)
+        for i in range(0 if request.carton_tracking else cmd.package_count)
     ]
     db.add_all(packages)
     db.flush()
     cursor = 0
     occupied = set()
     totals = {}
+    if request.carton_tracking:
+        from app.modules.inventory.carton_service import pack as pack_cartons
+        pack_cartons(db, request, task, lines)
     for line in lines:
         for i, package in enumerate(packages):
             quantity = line.quantity // cmd.package_count + int(
@@ -237,6 +261,10 @@ def pack(db, request, cmd):
 def cancel(db, request, cmd):
     state(request, cmd, {"submitted", "approved"})
     if request.status == "approved":
+        if request.carton_tracking:
+            from app.modules.inventory.carton_service import release
+            for line in db.scalars(select(OutboundLine).where(OutboundLine.request_id == request.id)).all():
+                release(db, line.id)
         allocations = db.scalars(
             select(OutboundAllocation)
             .join(OutboundLine, OutboundLine.id == OutboundAllocation.line_id)

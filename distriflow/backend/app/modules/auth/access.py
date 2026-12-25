@@ -19,6 +19,7 @@ ROLE_ACCESS = {
         "catalog.manage",
         "inbound.read",
         "inbound.manage",
+        "inbound.scan",
         "outbound.read",
         "outbound.create",
         "outbound.manage",
@@ -29,15 +30,16 @@ ROLE_ACCESS = {
         "audit.read",
         "accounts.manage",
     },
-    "DISPATCH_MANAGER": {"dashboard.read", "tasks.read", "dispatch.assign"},
     "SHIPPER": {
         "tasks.read.own",
         "tasks.respond",
         "tasks.arrive",
         "packages.scan",
         "handover.receive",
+        "delivery.update",
     },
     "RETAILER_OWNER": {
+        "delivery.receive",
         "catalog.read",
         "outbound.read",
         "outbound.create",
@@ -77,6 +79,11 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, session.user_id)
     if not user or not user.active or user.deleted_at is not None:
         raise HTTPException(401, "Tài khoản không còn hoạt động")
+    if session.purpose == "inbound-scanner":
+        path = request.url.path
+        allowed = path in {"/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/inbound-scanner"} or path.startswith("/api/v1/inbound-scanner/")
+        if not allowed:
+            raise HTTPException(403, "Phiên mobile chỉ được quét nhập kho; không có quyền quản trị")
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         if not secrets.compare_digest(
             request.headers.get("X-CSRF-Token", ""), session.csrf_token

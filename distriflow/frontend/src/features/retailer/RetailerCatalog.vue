@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLiveRefresh } from '../../shared/realtime/useLiveRefresh'
+
 import { computed, onMounted, ref } from 'vue'
 import { Search, FilePlus2, RefreshCw, PackageSearch } from 'lucide-vue-next'
 import { can } from '../../app/access'
@@ -17,8 +19,9 @@ const selectedProduct = ref<RetailerProduct | null>(null)
 const photos = ['/retailer/racks.jpg', '/retailer/warehouse.jpg', '/retailer/aisle.jpg']
 const rows = computed(() => products.value.filter(p => `${p.code} ${p.name}`.toLocaleLowerCase('vi').includes(search.value.trim().toLocaleLowerCase('vi'))))
 const availableCount = computed(() => products.value.filter(p => p.available > 0).length)
-async function load() {
-  loading.value = true; error.value = ''
+async function load(silent: unknown = false) {
+  silent = silent === true;
+  if (!silent) loading.value = true; error.value = ''
   try { products.value = await getRetailerProducts() }
   catch (e) { error.value = e instanceof Error ? e.message : 'Không tải được danh mục sản phẩm' }
   finally { loading.value = false }
@@ -33,6 +36,7 @@ import PaginationBar from '../../shared/components/PaginationBar.vue'
 import { usePagination } from '../../shared/composables/usePagination'
 const { items: productRows, page: productPage, pageSize: productSize } = usePagination(rows, () => search.value)
 import { useNotice } from '../../shared/feedback/notifications'
+useLiveRefresh(['inventory', 'catalog'], () => load(true), () => loading.value || !!selectedProduct.value)
 </script>
 
 <template>

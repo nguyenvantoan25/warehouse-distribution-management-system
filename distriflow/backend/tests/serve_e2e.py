@@ -2,13 +2,18 @@
 
 import os
 import uuid
+from cryptography.fernet import Fernet
 from pathlib import Path
+
+# Ephemeral encryption key for fixture credentials; never use the user's local key.
+os.environ["ACCOUNT_PASSWORD_KEY"] = Fernet.generate_key().decode()
 
 runtime = Path(__file__).resolve().parents[1] / ".runtime"
 runtime.mkdir(exist_ok=True)
 os.environ["DATABASE_URL"] = (
     "sqlite:///" + (runtime / f"e2e-{uuid.uuid4().hex}.sqlite").as_posix()
 )
+os.environ["CENTRAL_WAREHOUSE_ID"] = "e2e-wh"
 from app import models
 from app.core.database import Base, SessionLocal, engine
 from app.modules.auth.access import password_hash
@@ -17,7 +22,6 @@ Base.metadata.create_all(engine)
 with SessionLocal() as db:
     for username, role in [
         ("admin", "WAREHOUSE_ADMIN"),
-        ("dispatch", "DISPATCH_MANAGER"),
         ("supplier", "SUPPLIER"),
         ("retailer", "RETAILER_OWNER"),
         ("shipper", "SHIPPER"),
@@ -30,11 +34,6 @@ with SessionLocal() as db:
                 username="e2e-" + username,
                 password_hash=password_hash("e2e-only-password-29"),
                 role=role,
-                warehouse_scope=(
-                    ""
-                    if username in {"empty-admin", "unassigned-shipper"}
-                    else "Kho kiểm thử"
-                ),
             )
         )
     db.add_all(

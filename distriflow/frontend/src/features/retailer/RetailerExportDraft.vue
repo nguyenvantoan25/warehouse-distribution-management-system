@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLiveRefresh } from '../../shared/realtime/useLiveRefresh'
+
 import { onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
@@ -6,6 +8,7 @@ import { FileOutput, Plus, Minus, Trash2, RefreshCw, PackageCheck } from 'lucide
 import { auth } from '../../app/access'
 import { ApiError } from '../../shared/api/client'
 import { command } from '../../shared/api/commands'
+import { centralWarehouseId, warehouseConfigurationError } from '../../shared/warehouse'
 import type { StockDocument } from '../../shared/types/documents'
 import { getRetailerProducts, getRetailerOrderContext } from './api'
 import { useOutboundDraft, validateOutboundLines } from './outboundDraft'
@@ -17,21 +20,23 @@ const loadError = ref('')
 const notice = useNotice()
 const context = ref<Awaited<ReturnType<typeof getRetailerOrderContext>>>({ owners: [], warehouses: [], shippers: [] })
 const { recipientId: owner, warehouseId: warehouse, shipperMode: mode, shipperId: shipper } = storeToRefs(draft)
-async function load() {
-  loading.value = true; loadError.value = ''
+async function load(silent: unknown = false) {
+  silent = silent === true;
+  if (!silent) loading.value = true; loadError.value = ''
   if (!draft.pendingRequest) notice.value = ''
   try {
     const [products, result] = await Promise.all([getRetailerProducts(), getRetailerOrderContext()])
     draft.refresh(products); context.value = result
-    if (!result.owners.some(p => p.id === owner.value)) owner.value = result.owners[0]?.id ?? ''
-    if (!result.warehouses.some(w => w.id === warehouse.value)) warehouse.value = result.warehouses[0]?.id ?? ''
+    if (!silent && !result.owners.some(p => p.id === owner.value)) owner.value = result.owners[0]?.id ?? ''
+    warehouse.value = centralWarehouseId(result.warehouses)
+    loadError.value = warehouseConfigurationError(result.warehouses)
   } catch (e) { loadError.value = e instanceof Error ? e.message : 'Không tải được dữ liệu để gửi phiếu.' }
   finally { loading.value = false }
 }
 async function send() {
   if (draft.submitting || !draft.lines.length || (!draft.pendingRequest && (loading.value || loadError.value))) return
   if (!draft.pendingRequest && (!owner.value || !warehouse.value || (mode.value === 'OWNER_ASSIGNED' && !shipper.value))) {
-    notice.value = 'Chọn đại lý, kho và phương án nhận hàng đầy đủ.'; return
+    notice.value = 'Chọn đại lý và phương án nhận hàng đầy đủ; kho tổng phải khả dụng.'; return
   }
   const actor = auth.user?.id
   draft.submitting = true; notice.value = ''
@@ -58,6 +63,7 @@ async function send() {
 }
 onMounted(load)
 import { useNotice } from '../../shared/feedback/notifications'
+useLiveRefresh(['inventory', 'catalog', 'shippers'], () => load(true), () => loading.value || draft.submitting || !!draft.pendingRequest)
 </script>
 
 <template>
@@ -66,7 +72,7 @@ import { useNotice } from '../../shared/feedback/notifications'
   <p v-if="notice" class="ops-alert error" role="alert">{{ notice }}</p>
   <p v-if="draft.pendingRequest && !draft.submitting && !notice" class="ops-alert" role="status">Yêu cầu trước chưa rõ kết quả. Phiếu đang khóa chỉnh sửa; gửi lại cùng yêu cầu để kiểm tra mà không tạo phiếu trùng.</p>
   <p v-if="draft.issue && !draft.pendingRequest" class="ops-alert error" role="alert">{{ draft.issue }}</p>
-  <section v-if="!draft.lines.length" class="retailer-export-empty"><FileOutput :size="42"/><h2>Phiếu đang soạn chưa có hàng</h2><p>Chọn sản phẩm từ danh mục, nhập số Thùng rồi thêm vào phiếu. Chỉ gửi lên kho khi bạn xác nhận.</p><RouterLink class="ops-button" to="/retailer/inventory">Chọn sản phẩm</RouterLink></section>
+  <section v-if="!draft.lines.length" class="retailer-export-empty"><FileOutput :size="42"/><h2>Phiếu đang soạn chưa có hàng</h2><RouterLink class="ops-button" to="/retailer/inventory">Chọn sản phẩm</RouterLink></section>
   <div v-else class="retailer-export-grid">
     <section class="ops-panel retailer-export-items" aria-label="Hàng trong phiếu">
       <div class="ops-panel-heading"><h2>{{ draft.lines.length }} mặt hàng đã chọn</h2><button class="ops-button secondary" :disabled="draft.locked" @click="draft.clear">Xóa toàn bộ dòng hàng</button></div>
@@ -79,7 +85,7 @@ import { useNotice } from '../../shared/feedback/notifications'
     <form class="ops-panel retailer-export-summary" @submit.prevent="send">
       <h2>Tóm tắt phiếu xuất</h2><p class="retailer-export-total"><span>Mặt hàng</span><b>{{ draft.lines.length }} SKU</b></p><p class="retailer-export-total"><span>Tổng số lượng</span><b>{{ draft.totalQuantity.toLocaleString('vi-VN') }} Thùng</b></p>
       <p v-if="loading" class="module-note">Đang tải cấu hình nhận hàng…</p>
-      <fieldset :disabled="loading || draft.locked"><label>Đại lý nhận hàng<select v-model="owner" required aria-label="Đại lý nhận hàng"><option value="">Chọn đại lý</option><option v-for="p in context.owners" :key="p.id" :value="p.id">{{ p.name }}</option></select></label><label>Kho xuất<select v-model="warehouse" required aria-label="Kho xuất"><option value="">Chọn kho</option><option v-for="w in context.warehouses" :key="w.id" :value="w.id">{{ w.name }}</option></select></label><label>Phương án nhận hàng<select v-model="mode" aria-label="Phương án nhận hàng"><option value="DISTRIFLOW">DistriFlow điều phối</option><option value="OWNER_ASSIGNED">Đại lý chỉ định shipper</option></select></label><label v-if="mode === 'OWNER_ASSIGNED'">Shipper chỉ định<select v-model="shipper" required aria-label="Shipper chỉ định"><option value="">Chọn shipper</option><option v-for="s in context.shippers" :key="s.id" :value="s.id">{{ s.name }}</option></select></label></fieldset>
+      <fieldset :disabled="loading || draft.locked"><label>Đại lý nhận hàng<select v-model="owner" required aria-label="Đại lý nhận hàng"><option value="">Chọn đại lý</option><option v-for="p in context.owners" :key="p.id" :value="p.id">{{ p.name }}</option></select></label><label>Phương án nhận hàng<select v-model="mode" aria-label="Phương án nhận hàng"><option value="DISTRIFLOW">DistriFlow điều phối</option><option value="OWNER_ASSIGNED">Đại lý chỉ định shipper</option></select></label><label v-if="mode === 'OWNER_ASSIGNED'">Shipper chỉ định<select v-model="shipper" required aria-label="Shipper chỉ định"><option value="">Chọn shipper</option><option v-for="s in context.shippers" :key="s.id" :value="s.id">{{ s.name }}</option></select></label></fieldset>
       <p class="module-note">Gửi phiếu chưa giữ hàng. Kho giữ hàng khi duyệt.</p>
       <button class="ops-button retailer-export-submit" :disabled="draft.submitting || (!draft.pendingRequest && (loading || !!loadError || !!draft.issue || !owner || !warehouse))"><PackageCheck :size="18"/> {{ draft.submitting ? 'Đang gửi…' : draft.pendingRequest ? 'Gửi lại cùng yêu cầu' : 'Gửi phiếu xuất lên kho' }}</button>
       <button type="button" class="ops-button secondary retailer-export-refresh" :disabled="draft.locked || loading" @click="load"><RefreshCw :size="15"/> Cập nhật khả dụng</button>

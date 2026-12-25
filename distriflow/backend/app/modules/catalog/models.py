@@ -6,6 +6,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
@@ -60,6 +61,7 @@ class StorageLocation(Base):
         UniqueConstraint("warehouse_id", "code"),
         UniqueConstraint(
             "warehouse_id",
+            "layout_version",
             "rack_row",
             "rack_level",
             "rack_bay",
@@ -69,14 +71,20 @@ class StorageLocation(Base):
         CheckConstraint(
             "(rack_row IS NULL AND rack_level IS NULL AND rack_bay IS NULL AND rack_depth IS NULL) OR "
             "(rack_row IS NOT NULL AND rack_level IS NOT NULL AND rack_bay IS NOT NULL AND rack_depth IS NOT NULL "
-            "AND rack_row BETWEEN 1 AND 8 AND rack_level BETWEEN 1 AND 10 "
-            "AND rack_bay BETWEEN 1 AND 10 AND rack_depth = 1)",
+            "AND rack_depth = 1 AND ((layout_version = 1 AND rack_row BETWEEN 1 AND 8 "
+            "AND rack_level BETWEEN 1 AND 10 AND rack_bay BETWEEN 1 AND 10) OR "
+            "(layout_version = 2 AND rack_row BETWEEN 1 AND 20 AND rack_level BETWEEN 1 AND 5 "
+            "AND rack_bay BETWEEN 1 AND 100)))",
             name="ck_storage_rack_coordinate",
         ),
+        CheckConstraint("layout_version IN (1, 2)", name="ck_storage_layout_version"),
     )
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
     warehouse_id: Mapped[str] = mapped_column(ForeignKey("warehouses.id"))
     code: Mapped[str] = mapped_column(String)
+    layout_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     # Nullable for existing/manual locations; never infer coordinates from a legacy code.
     rack_row: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rack_level: Mapped[int | None] = mapped_column(Integer, nullable=True)

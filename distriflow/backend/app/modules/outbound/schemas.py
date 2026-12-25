@@ -13,4 +13,4 @@ class OutboundCreate(BaseModel):
 
 
 class PackCommand(VersionedCommand):
-    package_count: int = Field(ge=1, le=100)
+    package_count: int = Field(ge=1, le=10000)

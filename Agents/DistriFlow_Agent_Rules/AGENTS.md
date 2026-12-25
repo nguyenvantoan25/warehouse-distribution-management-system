@@ -19,7 +19,8 @@
 - Sử dụng đúng phiên bản đã pin trong repo, KHÔNG tự nâng version/package manager hoặc thêm thư viện tương đương trùng lặp.
 
 ## 2. Vai trò (RBAC) và phạm vi dữ liệu
-- `WAREHOUSE_ADMIN` (quản trị kho), `DISPATCH_MANAGER` (điều phối), `RETAILER_OWNER` (nhà bán lẻ/chủ hàng), `SUPPLIER` (nhà cung cấp), `SHIPPER` (người nhận tại kho).
+- `WAREHOUSE_ADMIN` (quản trị kho kiêm điều phối), `RETAILER_OWNER` (đại lý), `SUPPLIER` (nhà cung cấp), `SHIPPER` (người nhận tại kho).
+- Theo yêu cầu người dùng ngày 03/12/2026: bỏ role `DISPATCH_MANAGER`, chuyển tài khoản cũ sang `WAREHOUSE_ADMIN` bằng migration `20261203_07`; giữ phạm vi kho và không gộp/xóa lịch sử. Quyết định mới này thay thế danh sách tác nhân cũ trong Excel; không tự tạo lại role điều phối riêng.
 - Một tài khoản có thể được cấp nhiều vai trò; quyền còn phụ thuộc tổ chức, chủ hàng, kho, nhiệm vụ được giao.
 - Nhà bán lẻ chỉ đọc/ghi dữ liệu thuộc chủ hàng của mình. Supplier chỉ xem yêu cầu nhập được gắn quan hệ cung ứng. Shipper chỉ thấy các nhiệm vụ đang/đã được gán đúng phạm vi.
 - Frontend guard/ẩn nút để cải thiện UX; backend bắt buộc kiểm tra quyền TỪNG endpoint và TỪNG bản ghi; không tin `owner_id`, `role`, `user_id` từ client.
@@ -39,7 +40,50 @@
 - Chứng từ đã hoàn tất và lịch sử giao dịch không xóa/sửa trực tiếp. Sai lệch xử lý bằng chứng từ/correction có audit.
 - Không triển khai giao tận người mua, thu hộ COD, thanh toán, giỏ hàng bán lẻ hay bản đồ định vị shipper nếu chưa được bổ sung UC.
 
+### Bổ sung phạm vi theo yêu cầu ngày 03/12/2026
+- Yêu cầu mới của người dùng mở rộng sau bàn giao tại kho đến giao hàng cho đại lý (không phải bán lẻ tới khách cuối).
+- `handed_over` chỉ là đã xuất kho/đang giao; shipper được phân công xác nhận `destination_arrived` rồi `delivered`; chỉ đại lý đúng chủ phiếu xác nhận nhận để chuyển `completed`.
+- Quy định mới thay thế giới hạn kết thúc nghiệp vụ tại kho trong đặc tả cũ. Không thêm COD, thanh toán hoặc GPS.
+- Trừ tồn đúng một lần khi kho bàn giao; ba mốc giao nhận sau đó không ghi xuất thêm. Không backfill xác nhận cho đơn cũ.
+
 ## 4. Cấu trúc code và ranh giới sở hữu
+
+### Quyết định ngày 12/12/2026 — ứng dụng chỉ quét nhập
+
+- App Android riêng `android-inbound-scanner`, không gộp với admin hoặc shipper.
+- Dùng tài khoản admin nhưng session purpose `inbound-scanner` chỉ xem phiếu/quét
+  trong kho, xem tiến trình và lịch sử mã. Backend chặn mọi API quản trị/nhập-xuất khác.
+- Phiếu 100 kiện bắt đầu 0/100, mỗi mã hợp lệ lần đầu tăng một; sai/trùng không tăng.
+- Quét không tăng tồn, không kiểm nhận/xếp vị trí. 100/100 chỉ chờ admin xử lý trên web.
+- Admin nhập kho chỉ theo dõi tiến trình readonly và xử lý chứng từ; không hiện form
+  hay camera quét nhập. Quét xuất và app shipper hiện có không thay đổi.
+- Mất mạng giữ đúng body/version/key để thử lại, không xác nhận thành công offline.
+
+### Quyết định người dùng ngày 11/12/2026 — quản lý từng Thùng
+
+#### Cập nhật mới nhất — 10.000 ô một Thùng
+
+- Yêu cầu mới thay thế quy tắc một SKU/một vị trí và sức chứa 500–900 bên dưới:
+  20 kệ × 5 tầng × 100 ô, mỗi ô tối đa một Thùng; cùng SKU có thể nằm ở nhiều ô.
+- Cấp 5→tầng 1, 4→2, 3→3, 2→4, 1→5, giữ Thùng to thấp/nhỏ cao.
+- Vị trí mới layout_version=2, mã K01-T01-C001; địa chỉ/tồn cũ giữ nguyên layout 1,
+  không tự tách hoặc di chuyển. Phiếu legacy không ghi tồn gộp vào ô mới.
+- Giữ từng ô cho tới khi bàn giao đủ hai xác nhận. Sau xuất giải phóng slot_id,
+  giữ location_id lịch sử. Khóa warehouse, unique active slot và kế hoạch toàn phiếu.
+- FE chia 100 cột thành 5 đoạn 20 cột; không render 10.000 nút cùng lúc.
+
+#### Quyết định trước đó (lịch sử, quy cách sức chứa đã bị thay thế)
+
+- SKU là chủng loại; mỗi Thùng có một QR riêng. Phiếu mới bắt buộc quét từng Thùng
+  khi nhập và khi soạn xuất, không tính trùng hoặc tự xác nhận từ số kế hoạch.
+- Mỗi SKU trong một kho có một vị trí riêng, không trộn SKU hoặc tự chia sang ô khác
+  khi đầy. Giữ vị trí ngay cả khi hết hàng. Thùng to (cấp 5/4) tầng thấp, Thùng nhỏ
+  (cấp 2/1) tầng cao; sức chứa 500/600/700/800/900 như chính sách hiện hành.
+- Không dùng pallet. Mỗi Thùng xuất là một kiện cho shipper đối chiếu cùng mã.
+- Chỉ ghi xuất khi đủ hai xác nhận kho/shipper như trước. Tồn cũ/phiếu cũ không tự
+  backfill mã hay dấu quét; không tự di chuyển hoặc xóa tồn để hợp thức hóa chính sách.
+- Quy định này thay thế cách tự chia một SKU ra nhiều vị trí và gom nhiều Thùng thành
+  một kiện của luồng cũ. Phiếu legacy giữ cờ riêng và lịch sử, không tự chuyển trạng thái.
 - `frontend/src/app`, `frontend/src/shared`, `frontend/src/router`, `frontend/src/styles`: **shared** — mọi thay đổi cần PR và review nhóm.
 - `frontend/src/features/admin`: Agent 1.
 - `frontend/src/features/retailer`, `frontend/src/features/shipper`: Agent 2.

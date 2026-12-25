@@ -15,7 +15,6 @@ def test_explicit_sample_batch_is_complete_scoped_and_idempotent(client):
     initialize(client)
     with database() as db:
         original_hash = db.get(User, "retailer").password_hash
-        db.get(User, "retailer").warehouse_scope = ""
         db.commit()
         result = install_samples(db, "admin", "retailer", "WH")
         assert result["sample"] is True
@@ -23,7 +22,7 @@ def test_explicit_sample_batch_is_complete_scoped_and_idempotent(client):
         assert result["totalCartons"] == 4950
         assert result["receipt"]["status"] == "stocked"
         assert db.get(User, "retailer").password_hash == original_hash
-        assert db.get(User, "retailer").warehouse_scope == "Kho A"
+        assert not hasattr(db.get(User, "retailer"), "warehouse_scope")
         assert install_samples(db, "admin", "retailer", "WH") == result
         assert db.scalar(select(func.count()).select_from(InboundRequest)) == 1
         assert db.scalar(select(func.count()).select_from(InboundPosting)) == 9
@@ -51,22 +50,21 @@ def test_explicit_sample_batch_is_complete_scoped_and_idempotent(client):
 
 def test_sample_batch_rolls_back_profile_catalog_and_stock_when_slots_missing(client):
     with database() as db:
-        db.get(User, "retailer").warehouse_scope = ""
         db.commit()
         with pytest.raises(HTTPException) as error:
             install_samples(db, "admin", "retailer", "WH")
         assert error.value.status_code == 409
         db.rollback()
-        assert db.get(User, "retailer").warehouse_scope == ""
+        assert not hasattr(db.get(User, "retailer"), "warehouse_scope")
         assert not db.scalar(select(Sku).where(Sku.code.like("MAU-%")))
         assert db.scalar(select(func.count()).select_from(InboundPosting)) == 0
 
 
-def test_sample_batch_never_reassigns_an_existing_different_warehouse(client):
+def test_sample_batch_never_uses_a_noncentral_warehouse(client, monkeypatch):
     with database() as db:
-        db.get(User, "retailer").warehouse_scope = "Kho B"
+        monkeypatch.setenv("CENTRAL_WAREHOUSE_ID", "WH-B")
         db.commit()
-        with pytest.raises(ValueError, match="Không tự đổi"):
+        with pytest.raises(ValueError, match="Admin hoặc kho không hợp lệ"):
             install_samples(db, "admin", "retailer", "WH")
         db.rollback()
         assert not db.scalar(select(Sku).where(Sku.code.like("MAU-%")))

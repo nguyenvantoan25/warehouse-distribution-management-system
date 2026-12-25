@@ -33,10 +33,9 @@ const { items: warehouseRows, page: warehousePage, pageSize: warehouseSize } = u
     </table></div><PaginationBar v-model:page="warehousePage" v-model:page-size="warehouseSize" :total="warehouses.length" label="kho" :disabled="loading || busy"/></section>
     <form v-if="!warehouses.length" class="ops-panel module-form" @submit.prevent="save">
       <h2>Khai báo kho thật</h2><label>Tên kho<input v-model="name" required minlength="2" maxlength="150"/></label>
-      <p class="module-note">Khai báo kho để bắt đầu quản lý hàng hóa và vị trí.</p>
       <button class="ops-button" :disabled="busy">{{ busy ? 'Đang lưu…' : 'Lưu kho' }}</button>
     </form>
-    <section v-else class="ops-panel module-form"><h2>Kho đã được khai báo</h2><p>Tiếp tục quản lý sản phẩm/vị trí hoặc khai báo 800 vị trí kệ đơn.</p>
+    <section v-else class="ops-panel module-form"><h2>Kho đã được khai báo</h2>
       <RouterLink class="ops-button" to="/admin/catalog">Sản phẩm & vị trí</RouterLink>
       <RouterLink class="ops-button secondary" to="/admin/inventory">Bản đồ tồn kho</RouterLink>
     </section>

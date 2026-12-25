@@ -7,6 +7,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowInsets;
@@ -51,6 +53,15 @@ public final class MainActivity extends Activity {
     private boolean dataFresh;
     private int listSize=10;
     private final Map<String,Integer> listPages=new HashMap<>();
+    private final Handler liveHandler=new Handler(Looper.getMainLooper());
+    private boolean foreground, polling;
+    private final Runnable livePoll=new Runnable() {
+        @Override public void run() {
+            if(!foreground)return;
+            pollTasks();
+            liveHandler.postDelayed(this,5000);
+        }
+    };
     private String tab="Nhiệm vụ", activeId="", message="", username="", server="";
 
     @Override public void onCreate(Bundle saved) {
@@ -61,6 +72,43 @@ public final class MainActivity extends Activity {
     }
 
     private boolean loggedIn() { return repository != null && repository.profile() != null; }
+    @Override protected void onResume() { super.onResume(); foreground=true; liveHandler.removeCallbacks(livePoll); liveHandler.post(livePoll); }
+    @Override protected void onPause() { foreground=false; liveHandler.removeCallbacks(livePoll); super.onPause(); }
+
+    private void pollTasks() {
+        if(!loggedIn() || polling || busy || repository.hasPending() || !hasWindowFocus() || getCurrentFocus() instanceof EditText)return;
+        final ShipperRepository actor=repository;
+        polling=true;
+        network.execute(()->{
+            JSONArray result=null; Exception failure=null;
+            try { result=actor.tasks(); } catch(Exception e) { failure=e; }
+            final JSONArray latest=result; final Exception error=failure;
+            runOnUiThread(()->{
+                polling=false;
+                if(!foreground || isFinishing() || isDestroyed() || repository!=actor || !loggedIn() || busy || actor.hasPending() || !hasWindowFocus() || getCurrentFocus() instanceof EditText)return;
+                if(error instanceof ApiException && ((ApiException)error).status==401) {
+                    actor.clear();tasks.clear();activeId="";dataFresh=false;
+                    message="Phiên đã hết hạn. Hãy đăng nhập lại.";render();return;
+                }
+                if(error!=null) {
+                    if(dataFresh) {dataFresh=false;message="Tạm mất đồng bộ. Đang tự kết nối lại; chưa xác nhận thêm thao tác.";render();}
+                    return;
+                }
+                boolean changed=!new JSONArray(tasks).toString().equals(latest.toString());
+                boolean reconnect=!dataFresh;
+                dataFresh=true;
+                if(changed) {
+                    tasks.clear();for(int i=0;i<latest.length();i++){JSONObject item=latest.optJSONObject(i);if(item!=null)tasks.add(item);}
+                    if(active()==null)activeId="";
+                    message="Nhiệm vụ có cập nhật từ máy chủ.";
+                } else if(reconnect)message="Đã đồng bộ lại với máy chủ.";
+                if(changed || reconnect) {
+                    render();
+                    if(changed)Toast.makeText(this,"Nhiệm vụ đã cập nhật",Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
     private int dp(float value) { return (int)(getResources().getDisplayMetrics().density*value+0.5f); }
 
     private void render() {
@@ -137,7 +185,7 @@ public final class MainActivity extends Activity {
         List<JSONObject> rows=new ArrayList<>();
         if(tab.equals("Quét mã")) note("Chọn nhiệm vụ đã nhận và đã báo đến kho trước khi mở quét. QR không cấp quyền nhận hàng.");
         for(JSONObject task:tasks) {
-            boolean complete=task.optString("status").equals("handed_over"); if(complete!=history)continue;
+            boolean complete=task.optString("status").equals("completed"); if(complete!=history)continue;
             if(tab.equals("Quét mã") && !TaskRules.canScan(task.optString("status"),task.optBoolean("shipperAccepted"),task.optBoolean("arrivedAtWarehouse")))continue;
             rows.add(task);
         }
@@ -150,7 +198,7 @@ public final class MainActivity extends Activity {
             Button open=makeButton("Mở "+task.optString("code"),()->{activeId=task.optString("id");message="";render();},true);
             card.addView(open);
         }
-        if(count==0) note(history?"Chưa có nhiệm vụ bàn giao hoàn tất.":tab.equals("Quét mã")?"Nhận nhiệm vụ và báo đến kho trước khi quét.":"Chưa có nhiệm vụ được phân công.");
+        if(count==0) note(history?"Chưa có đơn giao nhận hoàn thành.":tab.equals("Quét mã")?"Nhận nhiệm vụ và báo đến kho trước khi quét.":"Chưa có nhiệm vụ được phân công.");
         label((count==0?0:PageWindow.start(page,count,listSize)+1)+"–"+PageWindow.end(page,count,listSize)+" / "+count+" nhiệm vụ · Trang "+page+" / "+PageWindow.pages(count,listSize));
         button(listSize+" dòng/trang",()->new AlertDialog.Builder(this).setTitle("Số dòng mỗi trang")
             .setItems(new String[]{"10","20","50"},(dialog,index)->{listSize=new int[]{10,20,50}[index];listPages.clear();render();}).show(),true);
@@ -173,8 +221,25 @@ public final class MainActivity extends Activity {
         boolean ready=task.optString("status").equals("ready_for_handover");
         boolean accepted=task.optBoolean("shipperAccepted"), arrived=task.optBoolean("arrivedAtWarehouse");
         boolean mutable=!repository.hasPending() && dataFresh;
-        if(task.optString("status").equals("handed_over")) {
-            note("Máy chủ đã chốt bàn giao tại kho. Biên nhận là chứng từ chính thức, không thể chỉnh sửa tại đây.");
+        if(TaskRules.deliveryInProgress(task.optString("status")) || task.optString("status").equals("completed")) {
+            note("Kho đã ghi xuất và trừ tồn. Đơn chỉ hoàn thành sau xác nhận đã giao của shipper và xác nhận nhận hàng của đại lý.");
+            label("Đại lý nhận: "+task.optString("destinationName", "Chưa liên kết"));
+            JSONObject delivery=task.optJSONObject("delivery");
+            if(delivery!=null) {
+                label("Đến đại lý: "+(delivery.isNull("arrivedAt")?"Chưa xác nhận":delivery.optString("arrivedAt")));
+                label("Đã giao: "+(delivery.isNull("deliveredAt")?"Chưa xác nhận":delivery.optString("deliveredAt")));
+                label("Đại lý nhận hàng: "+(delivery.isNull("receivedAt")?"Chưa xác nhận":delivery.optString("receivedAt")));
+            }
+            if(!task.isNull("outboundId") && task.has("outboundId")) {
+                if(task.optString("status").equals("handed_over")) button("Tôi đã đến đại lý",()->new AlertDialog.Builder(this)
+                    .setTitle("Xác nhận đã đến đại lý?").setMessage("Đây là xác nhận tự khai báo, không phải xác minh GPS.")
+                    .setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,w)->act(task,"destination-arrive",null,null)).show(),mutable && repository.can("delivery.update"));
+                if(task.optString("status").equals("destination_arrived")) button("Xác nhận đã giao hàng",()->new AlertDialog.Builder(this)
+                    .setTitle("Xác nhận đã giao đủ hàng?").setMessage("Đơn vẫn chờ đại lý xác nhận đã nhận hàng; chưa chuyển Hoàn thành.")
+                    .setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,w)->act(task,"delivery-confirm",null,null)).show(),mutable && repository.can("delivery.update"));
+            }
+            if(task.optString("status").equals("delivered")) note("Đang chờ đại lý xác nhận nhận hàng.");
+            if(task.optString("status").equals("completed")) note("Đại lý đã xác nhận nhận hàng. Đơn hoàn thành.");
             button("Xem biên nhận chính thức",()->request(()->repository.receipt(task.optString("id")),r->ReceiptDialog.show(this,r)),repository.can("tasks.read.own"));
             return;
         }

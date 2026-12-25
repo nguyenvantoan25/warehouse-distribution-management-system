@@ -1,4 +1,5 @@
 """Explicit, opt-in sample inventory. Never imported or run during application startup."""
+from app.core.warehouse import warehouse_name
 
 import argparse
 import json
@@ -82,7 +83,7 @@ def install_samples(db, admin_username, retailer_username, warehouse_id):
         or admin.role != "WAREHOUSE_ADMIN"
         or not admin.active
         or admin.deleted_at
-        or admin.warehouse_scope != target.name
+        or warehouse_name(db) != target.name
     ):
         raise ValueError("Admin hoặc kho không hợp lệ; chưa thêm dữ liệu mẫu")
     if (
@@ -92,7 +93,7 @@ def install_samples(db, admin_username, retailer_username, warehouse_id):
         or retailer.deleted_at
     ):
         raise ValueError("Tài khoản đại lý không hợp lệ; chưa thêm dữ liệu mẫu")
-    if retailer.warehouse_scope not in {"", target.name}:
+    if warehouse_name(db) not in {"", target.name}:
         raise ValueError("Không tự đổi đại lý sang kho khác")
 
     payload = {
@@ -122,7 +123,6 @@ def install_samples(db, admin_username, retailer_username, warehouse_id):
             )
         ).all()
         before_scope = {
-            "warehouseScope": retailer.warehouse_scope,
             "organizationIds": [o.id for o in linked],
         }
         if not linked:
@@ -131,7 +131,6 @@ def install_samples(db, admin_username, retailer_username, warehouse_id):
             db.flush()
             db.add(PartnerMembership(user_id=retailer.id, organization_id=dealer.id))
             linked = [dealer]
-        retailer.warehouse_scope = target.name
         db.add(
             AuditLog(
                 actor_id="local-sample-data",
@@ -140,7 +139,6 @@ def install_samples(db, admin_username, retailer_username, warehouse_id):
                 before=before_scope,
                 after={
                     "sample": True,
-                    "warehouseScope": target.name,
                     "organizationIds": [o.id for o in linked],
                     "passwordUnchanged": True,
                 },

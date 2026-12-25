@@ -14,11 +14,17 @@ public final class TaskRules {
     }
     public static String statusLabel(String status, boolean accepted, boolean arrived) {
         switch (status) {
-            case "handed_over": return "Đã bàn giao";
+            case "handed_over": return "Đã xuất kho · Đang giao";
+            case "destination_arrived": return "Đã đến đại lý";
+            case "delivered": return "Đã giao · Chờ đại lý xác nhận";
+            case "completed": return "Hoàn thành";
             case "pending_confirmations": return "Chờ kho xác nhận";
             case "ready_for_handover": return !accepted ? "Chờ nhận nhiệm vụ" : !arrived ? "Đã nhận nhiệm vụ" : "Đang đối chiếu kiện";
             default: return "Trạng thái chưa hỗ trợ — tải lại từ máy chủ";
         }
+    }
+    public static boolean deliveryInProgress(String status) {
+        return "handed_over".equals(status) || "destination_arrived".equals(status) || "delivered".equals(status);
     }
     public static String scanIssue(String code, List<String> packages, Set<String> scanned) {
         if (code == null || code.trim().isEmpty()) return "Nhập mã trên kiện.";

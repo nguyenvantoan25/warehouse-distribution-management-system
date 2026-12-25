@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 from app.core.database import Base
@@ -18,6 +18,7 @@ class InboundRequest(Base):
     owner_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
     warehouse_id: Mapped[str] = mapped_column(ForeignKey("warehouses.id"))
     status: Mapped[str] = mapped_column(String, default="submitted")
+    carton_tracking: Mapped[bool] = mapped_column(Boolean, default=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
     note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

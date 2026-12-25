@@ -61,7 +61,7 @@ def test_code_relation_derives_owner_and_controls_inbound(client):
     post(client, supplier, "/inbound-requests", body, 422)
 
 
-@pytest.mark.parametrize("role", ["supplier", "retailer", "shipper", "dispatch"])
+@pytest.mark.parametrize("role", ["supplier", "retailer", "shipper"])
 def test_only_admin_can_grant_supply_by_code(client, role):
     post(
         client,

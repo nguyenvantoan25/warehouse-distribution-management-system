@@ -1,3 +1,6 @@
+-- Historical migration baseline through 20261128_06.
+-- Current schema is managed by backend/migrations; run alembic upgrade head.
+-- Delivery milestone DDL is documented separately in delivery-migration.sql.
 BEGIN;
 
 CREATE TABLE alembic_version (

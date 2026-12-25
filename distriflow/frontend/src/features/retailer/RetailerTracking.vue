@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLiveRefresh } from '../../shared/realtime/useLiveRefresh'
+
 import { useNotice } from '../../shared/feedback/notifications'
 
 import { computed, onMounted, ref } from 'vue'
@@ -17,11 +19,15 @@ const steps = [
   { status: 'approved', label: 'Kho đã duyệt' },
   { status: 'picked', label: 'Đã soạn hàng' },
   { status: 'packed', label: 'Đã đóng kiện' },
-  { status: 'handed_over', label: 'Đã bàn giao tại kho' },
+  { status: 'handed_over', label: 'Đã xuất kho · Đang giao' },
+  { status: 'destination_arrived', label: 'Shipper đã đến đại lý' },
+  { status: 'delivered', label: 'Shipper đã giao · Chờ xác nhận nhận hàng' },
+  { status: 'completed', label: 'Đại lý đã nhận · Hoàn thành' },
 ]
 const currentStep = computed(() => steps.findIndex(s => s.status === selected.value?.status))
-async function load() {
-  loading.value = true; error.value = ''
+async function load(silent: unknown = false) {
+  silent = silent === true;
+  if (!silent) loading.value = true; error.value = ''
   try {
     documents.value = await getOutbounds()
     if (!documents.value.some(d => d.id === selectedId.value)) selectedId.value = documents.value.find(d => d.status !== 'cancelled')?.id ?? documents.value[0]?.id ?? ''
@@ -32,15 +38,16 @@ onMounted(load)
 import PaginationBar from '../../shared/components/PaginationBar.vue'
 import { usePagination } from '../../shared/composables/usePagination'
 const { items: trackedRows, page: trackedPage, pageSize: trackedSize } = usePagination(documents)
+useLiveRefresh(['outbound'], () => load(true), () => loading.value)
 </script>
 <template>
-  <div class="ops-page-heading"><div><h1>Theo dõi bàn giao</h1></div><button class="ops-button secondary" :disabled="loading" @click="load"><RefreshCw :size="16"/> Làm mới</button></div>
+  <div class="ops-page-heading"><div><h1>Theo dõi giao nhận</h1></div><button class="ops-button secondary" :disabled="loading" @click="load"><RefreshCw :size="16"/> Làm mới</button></div>
   <p v-if="error" class="ops-alert error" role="alert">{{ error }}</p>
   <p v-if="loading" class="ops-loading">Đang tải tiến độ…</p>
-  <section v-else-if="!error && !documents.length" class="retailer-tracking-empty"><Truck :size="42"/><h2>Chưa có phiếu xuất để theo dõi</h2><p>Yêu cầu đã gửi đến kho sẽ xuất hiện tại đây.</p><RouterLink to="/retailer/inventory" class="ops-button">Xem danh mục</RouterLink></section>
+  <section v-else-if="!error && !documents.length" class="retailer-tracking-empty"><Truck :size="42"/><h2>Chưa có phiếu xuất để theo dõi</h2><RouterLink to="/retailer/inventory" class="ops-button">Xem danh mục</RouterLink></section>
   <div v-else-if="!error" class="retailer-tracking-grid">
     <section class="ops-panel retailer-order-picker"><h2>Phiếu xuất của bạn</h2><button v-for="doc in trackedRows" :key="doc.id" :class="{ selected: doc.id === selectedId }" :aria-pressed="doc.id === selectedId" @click="selectedId = doc.id"><span><b>{{ doc.code }}</b><small>{{ doc.warehouseName }}</small></span><StatusBadge :status="doc.status"/></button><PaginationBar v-model:page="trackedPage" v-model:page-size="trackedSize" :total="documents.length" label="phiếu theo dõi" :disabled="loading"/></section>
-    <section v-if="selected" class="ops-panel retailer-progress"><div class="retailer-progress-heading"><div><p>{{ selected.code }}</p><h2>Tiến độ nhận hàng</h2></div><StatusBadge :status="selected.status"/></div><p v-if="selected.status === 'cancelled'" class="ops-alert">Yêu cầu đã hủy. Không tiếp tục xử lý hoặc giao nhận.</p><ol v-else class="retailer-progress-list"><li v-for="(step,index) in steps" :key="step.status" :class="{ complete: index < currentStep, current: index === currentStep }" :aria-current="index === currentStep ? 'step' : undefined"><span><Check v-if="index < currentStep" :size="15"/><template v-else>{{ index + 1 }}</template></span><div><b>{{ step.label }}</b><small v-if="index === currentStep">Trạng thái hiện tại từ kho</small></div></li></ol><div class="retailer-progress-summary"><p><span>Kho xử lý</span><b>{{ selected.warehouseName }}</b></p><p><span>Đại lý nhận</span><b>{{ selected.ownerName }}</b></p><p><span>Mặt hàng</span><b>{{ selected.lines.length }} SKU</b></p></div><RouterLink :to="{ path: '/retailer/outbounds', query: { request: selected.id } }" class="ops-button secondary">Xem chi tiết phiếu xuất</RouterLink><p class="module-note">Phạm vi theo dõi: bàn giao tại kho.</p></section>
+    <section v-if="selected" class="ops-panel retailer-progress"><div class="retailer-progress-heading"><div><p>{{ selected.code }}</p><h2>Tiến độ nhận hàng</h2></div><StatusBadge :status="selected.status"/></div><p v-if="selected.status === 'cancelled'" class="ops-alert">Yêu cầu đã hủy. Không tiếp tục xử lý hoặc giao nhận.</p><ol v-else class="retailer-progress-list"><li v-for="(step,index) in steps" :key="step.status" :class="{ complete: index < currentStep, current: index === currentStep }" :aria-current="index === currentStep ? 'step' : undefined"><span><Check v-if="index < currentStep" :size="15"/><template v-else>{{ index + 1 }}</template></span><div><b>{{ step.label }}</b><small v-if="index === currentStep">Trạng thái hiện tại từ kho</small></div></li></ol><div class="retailer-progress-summary"><p><span>Kho xử lý</span><b>{{ selected.warehouseName }}</b></p><p><span>Đại lý nhận</span><b>{{ selected.ownerName }}</b></p><p><span>Mặt hàng</span><b>{{ selected.lines.length }} SKU</b></p></div><RouterLink :to="{ path: '/retailer/outbounds', query: { request: selected.id } }" class="ops-button secondary">Xem chi tiết phiếu xuất</RouterLink><p class="module-note">Hoàn thành sau khi shipper giao và đại lý xác nhận nhận hàng.</p></section>
   </div>
 </template>
 <style scoped>

@@ -1,3 +1,4 @@
+from app.core.warehouse import warehouse_name
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, func, or_
 from app.core.commands import AuditLog
@@ -12,7 +13,7 @@ from app.modules.inventory.models import Warehouse
 
 def dashboard(db, user):
     tasks = db.scalars(
-        select(PickupTask).where(PickupTask.warehouse_name == user.warehouse_scope)
+        select(PickupTask).where(PickupTask.warehouse_name == warehouse_name(db))
     ).all()
     today = datetime.now(timezone(timedelta(hours=7))).date()
     days = {today - timedelta(days=offset): 0 for offset in range(29, -1, -1)}
@@ -33,7 +34,7 @@ def dashboard(db, user):
         "dataSource": {
             "storage": db.get_bind().dialect.name,
             "generatedAt": utcnow().isoformat() + "Z",
-            "scope": user.warehouse_scope,
+            "scope": warehouse_name(db),
         },
         "flow": [
             {"date": day.isoformat(), "quantity": quantity}

@@ -11,7 +11,7 @@ from app.modules.inventory.models import BalanceLocation, InventoryBalance
 from app.modules.inventory.rack_service import coordinates, location_code
 
 PATH = "/api/v1/inventory/rack-map"
-BODY = {"warehouse_id": "WH", "total_positions": 800}
+BODY = {"warehouse_id": "WH", "total_positions": 10000}
 
 
 @contextmanager
@@ -30,18 +30,18 @@ def initialize(client):
     return headers, response
 
 
-def test_layout_contains_exactly_800_unique_single_positions():
+def test_layout_contains_exactly_10000_unique_single_positions():
     coords = list(coordinates())
-    assert len(coords) == len(set(coords)) == 800
-    assert len({location_code(*coord) for coord in coords}) == 800
-    assert {coord[2] for coord in coords} == set(range(1, 11))
-    assert len([coord for coord in coords if coord[0] == 1]) == 100
+    assert len(coords) == len(set(coords)) == 10000
+    assert len({location_code(*coord) for coord in coords}) == 10000
+    assert {coord[2] for coord in coords} == set(range(1, 101))
+    assert len([coord for coord in coords if coord[0] == 1]) == 500
 
 
 def test_initial_map_does_not_invent_locations_or_stock(client):
     login(client, "admin")
     result = client.get(PATH).json()
-    assert result["layout"]["totalPositions"] == 800
+    assert result["layout"]["totalPositions"] == 10000
     assert result["locations"] == []
     assert result["otherLocationCount"] == 1
     assert result["unmappedBalanceCount"] == 1
@@ -49,7 +49,7 @@ def test_initial_map_does_not_invent_locations_or_stock(client):
 
 def test_initialize_is_persistent_idempotent_and_preserves_existing_data(client):
     headers, response = initialize(client)
-    assert response.json()["created"] == 800
+    assert response.json()["created"] == 10000
     assert (
         client.post(PATH + "/initialize", headers=headers, json=BODY).json()
         == response.json()
@@ -61,10 +61,10 @@ def test_initialize_is_persistent_idempotent_and_preserves_existing_data(client)
     )
     assert again.json()["created"] == 0
     data = client.get(PATH).json()
-    assert len(data["locations"]) == 800
+    assert len(data["locations"]) == 10000
     assert all(l["status"] == "empty" and l["items"] == [] for l in data["locations"])
     with database() as db:
-        assert db.scalar(select(func.count()).select_from(StorageLocation)) == 801
+        assert db.scalar(select(func.count()).select_from(StorageLocation)) == 10001
         assert db.get(StorageLocation, "location-a").code == "A-01"
         assert db.get(InventoryBalance, "balance-a").on_hand == 10
         assert (
@@ -77,8 +77,8 @@ def test_initialize_is_persistent_idempotent_and_preserves_existing_data(client)
         )
 
 
-@pytest.mark.parametrize("role", ["supplier", "retailer", "dispatch", "shipper"])
-def test_partner_dispatch_and_shipper_cannot_read_full_map_or_create_positions(
+@pytest.mark.parametrize("role", ["supplier", "retailer", "shipper"])
+def test_partner_and_shipper_cannot_read_full_map_or_create_positions(
     client, role
 ):
     headers = login(client, role)

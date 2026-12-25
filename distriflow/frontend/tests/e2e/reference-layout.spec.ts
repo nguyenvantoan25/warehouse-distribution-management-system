@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const accounts = JSON.parse(readFileSync(resolve(process.cwd(), '../backend/accounts.local.json'), 'utf8'))
-const account = accounts.find((user: { username: string }) => user.username === 'dispatch')
+const account = accounts.find((user: { username: string }) => user.username === 'admin')
 const screenshots = resolve(process.cwd(), '../../docs/screenshots')
 mkdirSync(screenshots, { recursive: true })
 
@@ -25,7 +25,7 @@ for (const width of [1440, 1024, 390, 360]) {
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Tình hình vận hành', exact: true })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    await expect(page.locator('.df-kpi')).toHaveCount(4)
+    await expect(page.locator('.dashboard-kpi')).toHaveCount(4)
     await expect(page.locator('.df-flow-chart svg')).toBeVisible()
     const measurements = await page.evaluate(() => ({
       sidebar: document.querySelector('.ops-sidebar')!.getBoundingClientRect().width,
@@ -33,8 +33,8 @@ for (const width of [1440, 1024, 390, 360]) {
       padding: getComputedStyle(document.querySelector('.ops-main')!).paddingLeft,
       font: getComputedStyle(document.querySelector('.ops-shell')!).fontFamily,
       fontLoaded: document.fonts.check('12px "Be Vietnam Pro"'),
-      kpiGap: getComputedStyle(document.querySelector('.df-kpi-grid')!).gap,
-      cardRadius: getComputedStyle(document.querySelector('.df-kpi')!).borderRadius,
+      kpiGap: getComputedStyle(document.querySelector('.dashboard-kpis')!).gap,
+      cardRadius: getComputedStyle(document.querySelector('.dashboard-kpi')!).borderRadius,
       chartHeight: document.querySelector('.df-flow-chart')!.getBoundingClientRect().height,
       overflow: document.documentElement.scrollWidth > innerWidth,
     }))
@@ -64,7 +64,7 @@ for (const width of [1440, 1024, 390, 360]) {
       }
       await page.getByRole('link', { name: 'Điều phối vận chuyển', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Phân bổ vận chuyển', exact: true })).toBeVisible()
-      await expect(page.locator('#shipper')).toBeVisible()
+      await expect(page.getByRole('group', { name: 'Danh sách điều phối', exact: true })).toBeVisible()
       await page.screenshot({ path: resolve(screenshots, 'dispatch-1440.png'), fullPage: true })
     } else if (width < 1024) {
       await page.getByRole('button', { name: 'Mở menu' }).click()

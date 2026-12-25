@@ -1,4 +1,5 @@
 """Resolve intake routing from admin configuration, never from supplier input."""
+from app.core.warehouse import warehouse_name, central_warehouse_id
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -33,8 +34,8 @@ def configuration(db, user):
             ),
         )
     )
-    if user.warehouse_scope:
-        query = query.where(Warehouse.name == user.warehouse_scope)
+    if warehouse_name(db):
+        query = query.where(Warehouse.id == central_warehouse_id(db))
     warehouses = db.scalars(query).all()
     if not warehouses:
         raise HTTPException(
@@ -42,7 +43,7 @@ def configuration(db, user):
         )
     if len(warehouses) != 1:
         raise HTTPException(
-            422, "Có nhiều kho nhận; admin cần gán kho nhận cho tài khoản trước khi gửi"
+            422, "Cấu hình kho tổng không đơn nhất; cần kiểm tra cấu hình hệ thống"
         )
     target = warehouses[0]
     products = db.scalars(

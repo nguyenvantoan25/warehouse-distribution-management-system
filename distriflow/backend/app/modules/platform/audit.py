@@ -1,3 +1,4 @@
+from app.core.warehouse import warehouse_name, central_warehouse_id
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, func, or_
 from app.core.commands import AuditLog
@@ -12,7 +13,7 @@ def audit(db, user):
     ids = list(
         db.scalars(
             select(PickupTask.id).where(
-                PickupTask.warehouse_name == user.warehouse_scope
+                PickupTask.warehouse_name == warehouse_name(db)
             )
         ).all()
     )
@@ -21,7 +22,7 @@ def audit(db, user):
             db.scalars(
                 select(model.id)
                 .join(Warehouse, Warehouse.id == model.warehouse_id)
-                .where(Warehouse.name == user.warehouse_scope)
+                .where(Warehouse.id == central_warehouse_id(db))
             ).all()
         )
     logs = db.scalars(

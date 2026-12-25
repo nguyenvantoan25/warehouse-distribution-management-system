@@ -4,7 +4,7 @@ import { belongsToPortal, portalRoles, roleHome } from '../../src/app/portals'
 describe('portal boundaries', () => {
   it.each([
     ['WAREHOUSE_ADMIN', '/admin/dashboard'],
-    ['DISPATCH_MANAGER', '/admin/dashboard'],
+    ['DISPATCH_MANAGER', '/forbidden'],
     ['SUPPLIER', '/supplier/inbounds'],
     ['RETAILER_OWNER', '/retailer/inventory'],
     ['SHIPPER', '/shipper/tasks'],

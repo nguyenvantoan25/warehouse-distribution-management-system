@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // Synthetic fixtures are intercepted in this test browser only, never inserted into the real database.
 async function login(page: Page, role: string) {
@@ -14,6 +16,61 @@ const fixtures = Array.from({ length: 25 }, (_, i) => ({
   ownerName: 'Đại lý kiểm thử', warehouseId: 'e2e-wh', warehouseName: 'Kho kiểm thử',
   status: 'submitted', version: 1, createdAt: '2026-01-01T08:00:00Z', lines: [],
 }))
+
+test('shared pager is compact by container width, supports numbered keyboard navigation and hides unnecessary controls', async ({ page }) => {
+  const products = Array.from({ length: 125 }, (_, i) => ({
+    ...fixtures[0], id: `layout-paging-${i}`, code: `PAGER-${String(i + 1).padStart(3, '0')}`, name: `Hàng phân trang ${i + 1}`,
+  }))
+  await page.route('**/api/v1/skus', route => route.fulfill({ json: products }))
+  await login(page, 'admin')
+  await page.goto('/admin/catalog')
+  const pager = page.getByRole('navigation', { name: 'Phân trang danh mục', exact: true })
+  await expect(pager).toContainText('125 kết quả')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(pager.getByRole('button', { name: 'Trang 1 danh mục', exact: true })).toHaveAttribute('aria-current', 'page')
+  await pager.getByRole('button', { name: 'Trang 13 danh mục', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('cell', { name: 'PAGER-125', exact: true })).toBeVisible()
+  await expect(pager.getByRole('button', { name: 'Trang 13 danh mục', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(pager.getByRole('button', { name: 'Trang tiếp theo danh mục', exact: true })).toBeDisabled()
+  const screenshots = resolve(process.cwd(), '../../docs/screenshots/pagination')
+  mkdirSync(screenshots, { recursive: true })
+  for (const width of [1440, 1024, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    if (width < 768) await expect(page.locator('.ops-sidebar')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, -248, 0)')
+    expect(await pager.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await pager.screenshot({ path: resolve(screenshots, `pager-${width}.png`) })
+    if (width === 1440) await expect(pager.locator('.df-pagination-numbers')).toBeVisible()
+    else {
+      await expect(pager.locator('.df-pagination-numbers')).toBeHidden()
+      await expect(pager.locator('.df-pagination-compact')).toBeVisible()
+    }
+    await pager.screenshot({ path: resolve(screenshots, `pager-${width}.png`) })
+  }
+  await pager.getByRole('button', { name: 'Trang trước danh mục', exact: true }).click()
+  await expect(page.getByRole('cell', { name: 'PAGER-111', exact: true })).toBeVisible()
+  await page.getByLabel('Tìm danh mục', { exact: true }).fill('PAGER-125')
+  await expect(pager.locator('.df-pagination-pages')).toHaveCount(0)
+  await expect(pager).toContainText('1–1 / 1 kết quả')
+  await page.getByLabel('Tìm danh mục', { exact: true }).fill('không có kết quả phân trang')
+  await expect(pager).toHaveCount(0)
+  await page.getByLabel('Tìm danh mục', { exact: true }).fill('')
+  await pager.getByRole('combobox').selectOption('50')
+  await expect(pager).toContainText('1–50 / 125 kết quả')
+})
+
+test('single-page lists retain page size selection so users can return to smaller pages', async ({ page }) => {
+  await page.route('**/api/v1/skus', route => route.fulfill({ json: fixtures }))
+  await login(page, 'admin')
+  await page.goto('/admin/catalog')
+  const pager = page.getByRole('navigation', { name: 'Phân trang danh mục', exact: true })
+  await pager.getByRole('combobox').selectOption('50')
+  await expect(pager.locator('.df-pagination-pages')).toHaveCount(0)
+  await expect(pager).toContainText('1–25 / 25 kết quả')
+  await pager.getByRole('combobox').selectOption('10')
+  await expect(pager.getByRole('button', { name: 'Trang tiếp theo danh mục', exact: true })).toBeEnabled()
+})
 
 for (const role of ['admin', 'supplier', 'retailer']) {
   test(`${role} paginates all request documents and changes page size`, async ({ page }) => {
@@ -41,9 +98,9 @@ test('admin catalog resets pagination after filtering', async ({ page }) => {
   await page.goto('/admin/catalog')
   await page.getByRole('button', { name: 'Trang tiếp theo danh mục', exact: true }).click()
   await expect(page.getByRole('cell', { name: 'PAGE-011', exact: true })).toBeVisible()
-  await page.getByRole('textbox', { name: 'Tìm danh mục', exact: true }).fill('PAGE-025')
+  await page.getByRole('searchbox', { name: 'Tìm danh mục', exact: true }).fill('PAGE-025')
   await expect(page.getByRole('cell', { name: 'PAGE-025', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Trang trước danh mục', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Trang trước danh mục', exact: true })).toHaveCount(0)
 })
 
 test('retailer product catalog paginates without horizontal overflow', async ({ page }) => {
@@ -56,9 +113,9 @@ test('retailer product catalog paginates without horizontal overflow', async ({ 
 })
 
 const tasks = fixtures.map(row => ({ ...row, status: 'ready_for_handover', packages: ['PKG'], shipperAccepted: false, arrivedAtWarehouse: false, scannedCodes: [], shipperId: '', shipperName: '' }))
-test('dispatch selects only the current page and retains selections across pages', async ({ page }) => {
+test('admin dispatch selects only the current page and retains selections across pages', async ({ page }) => {
   await page.route('**/api/v1/pickup-tasks', route => route.fulfill({ json: tasks }))
-  await login(page, 'dispatch')
+  await login(page, 'admin')
   await page.goto('/admin/dispatch')
   await page.getByRole('checkbox', { name: 'Chọn tất cả trên trang', exact: true }).check()
   await expect(page.locator('.ops-selection-summary')).toContainText('10')
@@ -73,7 +130,7 @@ test('dispatch selects only the current page and retains selections across pages
 })
 
 test('shipper pages assigned tasks and completed history separately', async ({ page }) => {
-  await page.route('**/api/v1/pickup-tasks', route => route.fulfill({ json: tasks.map(row => ({ ...row, status: 'handed_over', shipperAccepted: true, arrivedAtWarehouse: true, scannedCodes: ['PKG'] })) }))
+  await page.route('**/api/v1/pickup-tasks', route => route.fulfill({ json: tasks.map(row => ({ ...row, status: 'completed', shipperAccepted: true, arrivedAtWarehouse: true, scannedCodes: ['PKG'] })) }))
   await login(page, 'shipper')
   await expect(page.locator('#task option')).toHaveCount(10)
   await page.getByRole('button', { name: 'Trang tiếp theo nhiệm vụ', exact: true }).click()
@@ -84,7 +141,7 @@ test('shipper pages assigned tasks and completed history separately', async ({ p
   await expect(page.locator('.task')).not.toContainText('PAGE-001')
 })
 
-for (const role of ['admin', 'dispatch', 'supplier', 'retailer', 'shipper']) {
+for (const role of ['admin', 'supplier', 'retailer', 'shipper']) {
   test(`${role} shows a real failed request in a popup and session history`, async ({ page }) => {
     await login(page, role)
     const path = role === 'supplier' ? 'inbound-requests' : role === 'retailer' ? 'inventory/availability' : 'pickup-tasks'

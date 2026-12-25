@@ -1,3 +1,4 @@
+from app.core.warehouse import central_warehouse_id
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
@@ -108,7 +109,7 @@ def create_sku(
 ):
     def apply():
         if db.scalar(
-            select(Warehouse.owner_id).where(Warehouse.name == user.warehouse_scope)
+            select(Warehouse.owner_id).where(Warehouse.id == central_warehouse_id(db))
         ):
             raise HTTPException(
                 409,
@@ -132,7 +133,7 @@ def warehouses(
     return [
         {"id": w.id, "name": w.name, "ownerId": w.owner_id}
         for w in db.scalars(
-            select(Warehouse).where(Warehouse.name == user.warehouse_scope)
+            select(Warehouse).where(Warehouse.id == central_warehouse_id(db))
         ).all()
     ]
 
@@ -163,9 +164,10 @@ def locations(
     rows = db.scalars(
         select(StorageLocation)
         .join(Warehouse, Warehouse.id == StorageLocation.warehouse_id)
-        .where(Warehouse.name == user.warehouse_scope)
+        .where(Warehouse.id == central_warehouse_id(db))
     ).all()
-    return [{"id": l.id, "warehouseId": l.warehouse_id, "code": l.code} for l in rows]
+    return [{"id": l.id, "warehouseId": l.warehouse_id, "code": l.code,
+             "layoutVersion": l.layout_version, "isBlocked": l.is_blocked, "version": l.version} for l in rows]
 
 
 @router.post("/locations", status_code=201)

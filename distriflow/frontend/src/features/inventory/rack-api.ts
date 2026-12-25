@@ -9,6 +9,8 @@ export interface RackItem {
 export interface RackLocation {
   id: string; code: string; row: number; level: number; column: number
   status: RackStatus; items: RackItem[]
+  carton?: { code: string; state: string } | null
+  assignedSku?: { code: string; name: string } | null
 }
 export interface RackMap {
   warehouse: { id: string; name: string } | null
@@ -17,5 +19,5 @@ export interface RackMap {
 }
 export const getRackMap = () => api<RackMap>('/inventory/rack-map')
 export const initializeRacks = (warehouseId: string) => command<{ created: number; configured: number }>(
-  '/inventory/rack-map/initialize', { warehouse_id: warehouseId, total_positions: 800 },
+  '/inventory/rack-map/initialize', { warehouse_id: warehouseId, total_positions: 10000 },
 )

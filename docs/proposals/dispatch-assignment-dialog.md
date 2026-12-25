@@ -1,0 +1,3 @@
+# Điều phối không cuộn tìm form — 13/12/2026
+
+Yêu cầu người dùng: chọn phiếu và gán shipper trong popup. Thay form bên phải bằng danh sách toàn chiều ngang, nút tại từng dòng, thanh lựa chọn sticky và popup dùng BaseDialog. Giữ phân trang/chọn nhiều xuyên trang, điều kiện ready/chưa nhận/chưa đến kho, quyền dispatch.assign và API/version/CSRF/idempotency hiện có. Chỉ xóa lựa chọn thành công; batch không nguyên tử và phải báo từng kết quả. Mất phản hồi giữ nguyên shipper/body/version cho retry, không tự lấy phiên mới để ghi đè. Realtime hoãn khi popup đang mở; cho đọc lại kết quả trên server. Không sửa backend hay tồn kho.

@@ -4,12 +4,15 @@ from html import escape
 import re
 
 DESCRIPTIONS = {
-    "users": "Tài khoản, hash mật khẩu, vai trò và phạm vi kho.",
-    "access_sessions": "Phiên đăng nhập, CSRF token và hạn sử dụng.",
+    "user_avatars": "Ảnh đại diện riêng của tài khoản: PNG 256×256 do server tạo từ pixel RGBA đã kiểm tra; digest dùng đổi URL và updated_at ghi lần thay đổi. Không chứa thông tin đăng nhập.",
+    "users": "Tài khoản, hash đăng nhập, bản mật khẩu mã hóa tùy chọn để admin xác thực lại khi xem, vai trò. Kho vận hành được xác định ở cấp hệ thống, không lưu trên tài khoản. Không lưu mật khẩu nguyên văn.",
+    "access_sessions": "Phiên đăng nhập, CSRF và hạn sử dụng. purpose=web giữ quyền thông thường; inbound-scanner giới hạn API chỉ quét nhập, không kế thừa quyền quản trị của tài khoản gốc.",
     "organizations": "Tổ chức nhà cung cấp, đại lý hoặc chủ sở hữu kho (WAREHOUSE).",
     "partner_memberships": "Liên kết tài khoản với tổ chức đối tác.",
     "warehouses": "Kho và tổ chức sở hữu tồn kho; owner_id nullable để bảo toàn dữ liệu cũ.",
-    "storage_locations": "Vị trí lưu hàng trong kho.",
+    "storage_locations": "Vị trí: layout 2 gồm 20 kệ × 5 tầng × 100 ô, một Thùng/ô; layout 1 giữ địa chỉ cũ. is_blocked khóa nhập/xếp mới, không giữ tồn hay ngăn xuất; version chống sửa đồng thời.",
+    "sku_locations": "Liên kết một SKU/một vị trí của quy cách cũ; chỉ giữ lịch sử, không dùng xếp ô một Thùng mới.",
+    "cartons": "Mỗi dòng là một Thùng có QR riêng. slot_id UNIQUE là ô đang chiếm và được giải phóng khi xuất; location_id giữ địa chỉ lịch sử. Không backfill tồn cũ.",
     "skus": "Mã hàng, tên, đơn vị cơ sở, cấp lưu kho 1–5 (nullable) và chủ hàng.",
     "supply_relationships": "Quan hệ nhà cung cấp–chủ hàng–SKU được phép cung ứng.",
     "inbound_requests": "Phiếu yêu cầu nhập, kho nhận, chủ hàng, supplier, trạng thái/version.",
@@ -17,7 +20,7 @@ DESCRIPTIONS = {
     "inbound_postings": "Bút toán tăng tồn theo vị trí; một dòng nhập có thể chia nhiều số dư. UNIQUE theo cặp line_id, balance_id.",
     "inventory_balances": "Số dư thực tế, đã giữ và không khả dụng theo owner/SKU/kho.",
     "balance_locations": "Vị trí lưu của một dòng số dư.",
-    "outbound_requests": "Phiếu xuất cho đại lý (owner_id là bên nhận), phương án shipper, trạng thái/version.",
+    "outbound_requests": "Phiếu xuất cho đại lý (owner_id là bên nhận), phương án shipper, trạng thái/version và ba mốc giao nhận kèm người xác nhận. Xuất kho không đồng nghĩa hoàn thành đơn.",
     "outbound_lines": "Các SKU và số lượng yêu cầu xuất.",
     "outbound_allocations": "Phân bổ lượng giữ từ số dư cho dòng xuất.",
     "outbound_tasks": "Liên kết phiếu xuất với nhiệm vụ bàn giao.",
@@ -30,6 +33,7 @@ DESCRIPTIONS = {
     "handover_confirmations": "Xác nhận từng bên, người thực hiện và version bàn giao.",
     "handover_receipts": "Biên nhận đã phát hành cho nhiệm vụ.",
     "audit_logs": "Nhật ký thao tác và trạng thái trước/sau.",
+    "notification_reads": "Trạng thái đã đọc thông báo của từng tài khoản; khóa ghép user_id/event_id chống ghi trùng. Nội dung được chiếu từ sự kiện audit đã commit theo quyền hiện tại.",
     "command_receipts": "Kết quả lệnh và fingerprint phục vụ idempotency/replay.",
     "stock_movements": "Bảng chuyển động tồn legacy; không dùng ghi giao dịch mới.",
     "idempotency_requests": "Bảng chống lặp legacy; không dùng ghi giao dịch mới.",
@@ -42,6 +46,7 @@ GROUPS = [
         "Tài khoản và danh mục",
         [
             "users",
+            "user_avatars",
             "access_sessions",
             "organizations",
             "partner_memberships",
@@ -60,6 +65,8 @@ GROUPS = [
             "inbound_postings",
             "inventory_balances",
             "balance_locations",
+            "sku_locations",
+            "cartons",
         ],
     ),
     (
@@ -91,6 +98,7 @@ GROUPS = [
         "Hạ tầng và legacy",
         [
             "audit_logs",
+            "notification_reads",
             "command_receipts",
             "stock_movements",
             "idempotency_requests",

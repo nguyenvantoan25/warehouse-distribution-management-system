@@ -1,3 +1,4 @@
+from app.core.warehouse import warehouse_name
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,7 +11,7 @@ def scoped_task(db: Session, user: User, task_id: str, own=False):
     query = (
         query.where(PickupTask.shipper_id == user.id)
         if own or user.role == "SHIPPER"
-        else query.where(PickupTask.warehouse_name == user.warehouse_scope)
+        else query.where(PickupTask.warehouse_name == warehouse_name(db))
     )
     task = db.scalar(query.with_for_update())
     if not task:
@@ -51,7 +52,6 @@ def assign(db, user, task, cmd):
         not shipper
         or not shipper.active
         or shipper.role != "SHIPPER"
-        or shipper.warehouse_scope != user.warehouse_scope
     ):
         raise HTTPException(422, "Shipper không hoạt động hoặc ngoài phạm vi kho")
     task.shipper_id = shipper.id

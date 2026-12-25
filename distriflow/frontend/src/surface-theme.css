@@ -1,0 +1,85 @@
+/* Decorative surfaces only. Domain state, layout dimensions and data colors stay owned by features. */
+body { background-color:#eef3f6; }
+.ops-shell {
+  background-color:#f1f5f7;
+  background-image:radial-gradient(ellipse at 95% 0,#c8e7e49c,transparent 44rem),radial-gradient(ellipse at 5% 70%,#e0e9f680,transparent 40rem);
+}
+.ops-shell .ops-sidebar {
+  background:linear-gradient(165deg,#163a48 0%,#122e3d 48%,#102533 100%);
+  border-right:1px solid #1c4555;
+  box-shadow:8px 0 32px #1737480a;
+  isolation:isolate;
+}
+.ops-sidebar::after {
+  content:'';position:absolute;inset:auto 0 0;height:230px;z-index:-1;pointer-events:none;
+  background:url('/brand/warehouse-lines.svg') 48% bottom/570px auto no-repeat;opacity:.3;
+}
+.ops-shell .ops-brand { border-bottom-color:#ffffff12; }
+.ops-sidebar .tth-brand-name b { color:#f0f8fa; }
+.ops-sidebar .tth-brand-name b span { color:#ffb56d; }
+.ops-sidebar .ops-nav-label { color:#9db8c6; }
+.ops-sidebar .ops-nav-item { color:#c0d2dc; }
+.ops-sidebar .ops-nav-item:hover:not(:disabled) { background:#ffffff0c;color:#fff; }
+.ops-sidebar .ops-nav-item.selected,.ops-sidebar .ops-nav-item.selected:hover {
+  background:linear-gradient(105deg,#087f8c,#169e9c);color:#fff;box-shadow:0 5px 14px #020e1926,inset 0 1px #ffffff20;
+}
+.ops-sidebar .ops-nav-divider { border-top-color:#ffffff12; }
+.ops-sidebar .ops-sidebar-user { background:#ffffff0b;border:1px solid #ffffff12; }
+.ops-sidebar .ops-sidebar-user b { color:#e4eff3; }
+.ops-sidebar .ops-sidebar-user small { color:#acc3cd; }
+.ops-shell .ops-topbar { background:#ffffffed;border-bottom-color:#dae5e9;box-shadow:0 4px 20px #17374805; }
+.ops-main>.ops-page-heading,.ops-main>div>.ops-page-heading,.ops-main .df-dashboard-heading {
+  --surface-hero:#153a49;
+  position:relative;isolation:isolate;overflow:hidden;min-height:112px;padding:24px 28px;
+  border:1px solid #ffffff70;border-radius:16px;color:#fff;
+  background:linear-gradient(105deg,var(--surface-hero),#0f5963);
+  box-shadow:0 9px 24px #123c4912;
+}
+.ops-main>.ops-page-heading::before,.ops-main>div>.ops-page-heading::before,.ops-main .df-dashboard-heading::before {
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,#143a4900 30%,#0c334510),url('/brand/warehouse-lines.svg') right center/530px auto no-repeat;
+  opacity:.65;
+}
+.ops-main .ops-page-heading h1 { color:#fff;font-size:25px;letter-spacing:-.035em; }
+.ops-main .df-dashboard-heading h2 { color:#fff;font-size:25px;letter-spacing:-.035em; }
+.ops-main .ops-page-heading .ops-button.secondary { color:#234552;background:#fffffff2;border-color:#ffffffcc;box-shadow:0 2px 8px #052a3210; }
+.ops-main .ops-page-heading :is(button,a):focus-visible { outline:3px solid #ffc27f;outline-offset:3px; }
+.ops-shell .ops-panel { border-color:#dce6eb;box-shadow:0 3px 16px #17374804; }
+.ops-shell .module-tabs { gap:6px; }
+.ops-shell .module-tabs button.active { background:#087f8c;box-shadow:0 3px 10px #087f8c1a; }
+body .retailer-shell {
+  background-color:#f1f7f5;
+  background-image:radial-gradient(ellipse at 0 0,#d0eee5cc,transparent 42rem),radial-gradient(ellipse at 100% 60%,#e0ecec99,transparent 35rem);
+}
+body .retailer-header { border-bottom-color:#cfe2dc;box-shadow:0 3px 20px #124c3b08; }
+body .retailer-intro { padding:22px 24px;margin-top:16px;border:1px solid #d7e7e2;border-radius:14px;background:linear-gradient(110deg,#ffffffed,#e5f2ed);box-shadow:0 4px 18px #16473904; }
+body .retailer-shell .retailer-hero { background:#113e3c;border:1px solid #165b5226;box-shadow:0 12px 30px #163c3612; }
+body .retailer-shell .retailer-hero::after { background:linear-gradient(90deg,#0d3439ee 0%,#0c4348b3 48%,#0c434829 100%); }
+body .retailer-shell .retailer-hero>img { opacity:.65; }
+body .retailer-main .ops-page-heading {
+  padding:24px;border:1px solid #d3e5de;border-radius:14px;background:linear-gradient(115deg,#fff,#dfeee8);box-shadow:0 4px 20px #16473906;
+}
+body .mobile-shell {
+  background:radial-gradient(ellipse at 100% 0,#ffe6cd90,transparent 25rem),linear-gradient(#f7f3ec,#f6f8fa 70%);
+  box-shadow:0 0 60px #1737480b;
+}
+.mobile-shell .shipper-page-heading {
+  position:relative;isolation:isolate;margin:18px 0 8px;padding:20px 18px;border-radius:14px;border:1px solid #ffffff70;
+  background:linear-gradient(90deg,#193849 0%,#193849ba 38%,#19384950),url('/brand/warehouse-lines.svg') 80% center/480px auto no-repeat,#193849;box-shadow:0 8px 20px #17374812;
+}
+.mobile-shell .shipper-page-heading h1 { color:#fff;font-size:21px; }
+.mobile-shell .shipper-page-heading p { color:#b8cdd5; }
+.mobile-shell .task { box-shadow:0 4px 16px #17374806; }
+@media(max-width:767px) {
+  .ops-main>.ops-page-heading,.ops-main>div>.ops-page-heading,.ops-main .df-dashboard-heading { min-height:100px;padding:20px;border-radius:12px;gap:14px; }
+  .ops-main .ops-page-heading h1 { font-size:22px; }
+  .ops-main>.ops-page-heading::before,.ops-main>div>.ops-page-heading::before,.ops-main .df-dashboard-heading::before { background-position:right -160px center;opacity:.35; }
+  body .retailer-intro { padding:20px;margin-top:0; }
+  body .retailer-main .ops-page-heading { padding:20px; }
+}
+@media print {
+  .ops-shell,body .retailer-shell,body .mobile-shell { background:#fff; }
+  .ops-main>.ops-page-heading,.ops-main>div>.ops-page-heading,.ops-main .df-dashboard-heading { background:#fff;color:#172b3a;box-shadow:none; }
+  .ops-main .ops-page-heading h1,.ops-main .df-dashboard-heading h2 { color:#172b3a; }
+  .ops-main>.ops-page-heading::before,.ops-main>div>.ops-page-heading::before,.ops-main .df-dashboard-heading::before,.ops-sidebar::after { display:none; }
+}

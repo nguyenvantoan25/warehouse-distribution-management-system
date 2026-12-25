@@ -11,14 +11,14 @@ export function dismissNotice(id: number) {
   timers.delete(id)
 }
 export function clearNotices() { timers.forEach(clearTimeout); timers.clear(); notifications.splice(0) }
-export function notify(message: string, tone: NoticeTone = 'info') {
+export function notify(message: string, tone: NoticeTone = 'info', options: { read?: boolean } = {}) {
   if (!message.trim()) return
   const last = notifications[0]
   if (last?.message === message && Date.now() - last.at < 2000) return last.id
   if (last?.message === 'Đã ghi nhận thao tác.' && message.startsWith('Đã') && Date.now() - last.at < 3000) {
     last.message = message; last.tone = tone; return last.id
   }
-  const item: Notification = { id: ++serial, message, tone, at: Date.now(), read: false, visible: true }
+  const item: Notification = { id: ++serial, message, tone, at: Date.now(), read: options.read ?? false, visible: true }
   notifications.unshift(item)
   while (notifications.length > 30) {
     const removed = notifications[notifications.length - 1]

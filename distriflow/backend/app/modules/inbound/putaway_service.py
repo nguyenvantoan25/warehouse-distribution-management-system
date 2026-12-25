@@ -3,7 +3,7 @@
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.modules.catalog.models import StorageLocation, Sku
-from app.modules.catalog.storage_policy import storage_policy
+from app.modules.catalog.storage_policy import legacy_storage_policy as storage_policy
 from app.modules.inventory.models import Warehouse, InventoryBalance, BalanceLocation
 
 
@@ -17,6 +17,7 @@ def lock_warehouse(db, warehouse_id):
 
 
 def empty_positions(db, warehouse_id, count, levels=None, excluded=()):
+    from app.modules.inventory.carton_models import SkuLocation
     if not count:
         return []
     occupied = (
@@ -28,8 +29,11 @@ def empty_positions(db, warehouse_id, count, levels=None, excluded=()):
         select(StorageLocation)
         .where(
             StorageLocation.warehouse_id == warehouse_id,
+            StorageLocation.layout_version == 1,
+            StorageLocation.is_blocked.is_(False),
             StorageLocation.id.not_in(occupied),
             StorageLocation.id.not_in(excluded),
+            StorageLocation.id.not_in(select(SkuLocation.location_id)),
             StorageLocation.rack_level.in_(levels) if levels else True,
         )
         .order_by(
@@ -66,6 +70,10 @@ def plan_putaway(db, warehouse_id, lines, location_id=None):
             location = db.get(StorageLocation, location_id)
             if not location or location.warehouse_id != warehouse_id:
                 raise HTTPException(422, "Vị trí không thuộc kho kiểm nhận")
+            if location.is_blocked:
+                raise HTTPException(409, "Vị trí đã khóa; không thể xếp hàng mới")
+            if location.layout_version != 1:
+                raise HTTPException(409, "Phiếu cũ không được ghi tồn gộp vào ô một Thùng; cần đối chiếu riêng")
             plan.append((line, location, total, line.quarantined))
             continue
         if not policy:
